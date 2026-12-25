@@ -2,7 +2,14 @@
 
 A UEFI boot manager for x86_64 in Rust, built to learn how UEFI and booting work. [PLAN.md](PLAN.md) describes scope and milestones.
 
-It boots the entry `loader/entries/linux.conf` on the partition it was started from. The file follows the [Boot Loader Specification](https://uapi-group.org/specifications/specs/boot_loader_specification/), of which the keys `linux`, `initrd` and `options` are supported.
+It reads its boot entries from `loader/entries/*.conf` on the partition it was started from. The files follow the [Boot Loader Specification](https://uapi-group.org/specifications/specs/boot_loader_specification/). Entries for other architectures and entries that start something other than a Linux kernel are hidden, broken ones are reported in the menu.
+
+`loader/loader.conf` takes these settings of [systemd-boot](https://www.freedesktop.org/software/systemd/man/latest/loader.conf.html):
+
+- `timeout`: seconds until the default entry boots, `menu-force` to wait for a choice, or `menu-disabled` to never show the menu. Without it, the default entry boots at once unless a key is pressed during startup.
+- `default`: a pattern such as `arch-*.conf` for the file name of the default entry. Without a match, the first entry is the default.
+
+When a boot fails, the menu opens and shows the error, unless it is disabled.
 
 ## Development
 
@@ -14,16 +21,18 @@ You need [rustup](https://rustup.rs), a C compiler for linking, QEMU, the OVMF f
 `LINUX_KERNEL` selects another kernel image. `OVMF_CODE` and `OVMF_VARS`, set together, select another firmware. Relative paths start at the repository root.
 
 - `cargo test` runs all tests, including those that boot QEMU
-- `cargo xtask run` boots a minimal Linux on your terminal; quit with `Ctrl-A X`
+- `cargo xtask run` boots a minimal Linux on your terminal, by way of the menu; quit with `Ctrl-A X`
 - `cargo clippy` only checks the packages that run on the host, [ci.yml](.github/workflows/ci.yml) has the commands for the others
 
 QEMU uses KVM when `/dev/kvm` is accessible and slower emulation otherwise.
 
-The parser of boot entries is fuzzed with a nightly compiler and [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz):
+The parsers and the order of boot entries are fuzzed with a nightly compiler and [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz):
 
 ```sh
 mkdir -p fuzz/corpus/entry
 cargo +nightly fuzz run entry fuzz/corpus/entry fuzz/seeds/entry
+cargo +nightly fuzz run config
+cargo +nightly fuzz run order
 ```
 
 ## License
