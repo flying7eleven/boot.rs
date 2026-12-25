@@ -7,5 +7,6 @@ pub mod entry;
 mod glob;
 pub mod initrd;
 mod lines;
+pub mod menu;
 pub mod path;
 mod version;
