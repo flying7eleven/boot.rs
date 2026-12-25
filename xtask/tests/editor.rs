@@ -4,6 +4,11 @@ use common::{boot, expect};
 use xtask::machine::Machine;
 
 const LEFT: &str = "\x1b[D";
+const RIGHT: &str = "\x1b[C";
+// The firmware expects these sequences of a VT-UTF8 terminal.
+const HOME: &str = "\x1bh";
+const END: &str = "\x1bk";
+const DELETE: &str = "\x1b-";
 const BACKSPACE: &str = "\x08";
 const ESCAPE: &str = "\x1b";
 const ENTER: &str = "\r";
@@ -73,4 +78,40 @@ fn keeps_lines_that_are_longer_than_the_screen() {
     machine.send("z").unwrap();
     machine.send(ENTER).unwrap();
     expect(&mut machine, &[&format!("command line [{options}z]")]);
+}
+
+#[test]
+fn understands_all_editing_keys() {
+    let mut machine = edit("edit-keys", "options abcd\n");
+    for keys in [HOME, "1", RIGHT, "2", DELETE, END, "3"] {
+        machine.send(keys).unwrap();
+    }
+    expect(&mut machine, &["1a2cd3"]);
+    machine.send(ENTER).unwrap();
+    expect(&mut machine, &["command line [1a2cd3]"]);
+}
+
+#[test]
+fn the_backspace_key_of_terminals_deletes_backwards() {
+    let mut machine = edit("edit-terminal-backspace", "options abc\n");
+    machine.send("\x7f\x7f").unwrap();
+    machine.send(ENTER).unwrap();
+    expect(&mut machine, &["command line [a]"]);
+}
+
+#[test]
+fn can_be_turned_off() {
+    let files: [(&str, &[u8]); 2] = [
+        (
+            "loader/entries/app.conf",
+            b"title App\nlinux /test/app.efi\noptions one\n",
+        ),
+        ("loader/loader.conf", b"timeout menu-force\neditor no\n"),
+    ];
+    let mut machine = boot("edit-disabled", &files);
+    expect(&mut machine, &["> App", "boot with Enter."]);
+    machine.send("e x").unwrap();
+    machine.send(ENTER).unwrap();
+    expect(&mut machine, &["command line [one]"]);
+    assert!(!machine.output().contains("Edit"), "{}", machine.output());
 }

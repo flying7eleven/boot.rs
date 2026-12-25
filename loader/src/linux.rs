@@ -18,8 +18,8 @@ use uefi::{
 
 use crate::{initrd::Registration, partition};
 
-/// Starts the kernel of a boot entry with the command line `options`. Only returns if that fails or the
-/// started program exits.
+/// Starts the kernel of a boot entry with the command line `options`. Only
+/// returns if that fails or the started program exits.
 pub fn boot(entry: &Entry, options: &str) -> Result<()> {
     let mut files = partition::open()?;
     let kernel = efi_path(&entry.linux)?;

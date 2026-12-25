@@ -2,7 +2,10 @@ use alloc::{format, string::String};
 
 use anyhow::Result;
 use boot_core::editor::{Edit, Editor};
-use uefi::proto::console::text::{Key, Output, ScanCode};
+use uefi::{
+    proto::console::text::{Key, Output, ScanCode},
+    system,
+};
 
 use crate::{
     GREETING,
@@ -23,7 +26,6 @@ enum Command {
 pub fn edit(label: &str, options: &str) -> Result<Option<String>> {
     let mut editor = Editor::new(options);
     let width = console::width();
-    let events = [keyboard::event()?];
 
     control(Output::clear);
     print_line(GREETING);
@@ -32,21 +34,28 @@ pub fn edit(label: &str, options: &str) -> Result<Option<String>> {
     // A title that wraps would move the text below it.
     print_line(&title.chars().take(width).collect::<String>());
     print_line("Boot with Enter, go back with Esc.");
+    let cursor_was_visible = system::with_stdout(|output| output.cursor_visible());
     control(|output| output.enable_cursor(true));
-    let accepted = 'editor: loop {
-        draw(&mut editor, width);
+    let accepted = run(&mut editor, width);
+    control(|output| output.enable_cursor(cursor_was_visible));
+    Ok(accepted?.then(|| editor.text()))
+}
+
+/// Returns whether to accept the text.
+fn run(editor: &mut Editor, width: usize) -> Result<bool> {
+    let events = [keyboard::event()?];
+    loop {
+        draw(editor, width);
         events::wait(&events)?;
         while let Some(key) = keyboard::read() {
             match command(key) {
                 Some(Command::Edit(edit)) => editor.apply(edit),
-                Some(Command::Accept) => break 'editor true,
-                Some(Command::Discard) => break 'editor false,
+                Some(Command::Accept) => return Ok(true),
+                Some(Command::Discard) => return Ok(false),
                 None => {}
             }
         }
-    };
-    control(|output| output.enable_cursor(false));
-    Ok(accepted.then(|| editor.text()))
+    }
 }
 
 fn draw(editor: &mut Editor, width: usize) {
