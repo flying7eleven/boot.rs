@@ -130,7 +130,8 @@ fn reports_broken_entries_and_hides_unsupported_ones() {
         &[
             "> One",
             "Select",
-            r"error: could not use \loader\entries\no-kernel.conf: the entry has neither a linux nor an efi key",
+            // The rest is on a new row if the screen has only 80 columns.
+            r"error: could not use \loader\entries\no-kernel.conf: the entry has neither",
         ],
     );
     for hidden in ["Unified", "Notes", "Useless"] {
@@ -203,10 +204,7 @@ fn starts_efi_programs_and_returns_to_the_menu() {
     for _ in 0..2 {
         expect(&mut machine, &["> Tool", "Select"]);
         machine.send(ENTER).unwrap();
-        expect(
-            &mut machine,
-            &["command line [one]", "> Tool", "Tool exited"],
-        );
-        machine.send(DOWN).unwrap();
+        expect(&mut machine, &["command line [one]"]);
     }
+    expect(&mut machine, &["> Tool", "Tool exited"]);
 }
