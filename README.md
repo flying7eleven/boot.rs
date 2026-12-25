@@ -2,7 +2,14 @@
 
 A UEFI boot manager for x86_64 in Rust, built to learn how UEFI and booting work. [PLAN.md](PLAN.md) describes scope and milestones.
 
-It reads its boot entries from `loader/entries/*.conf` on the partition it was started from. The files follow the [Boot Loader Specification](https://uapi-group.org/specifications/specs/boot_loader_specification/). Entries for other architectures and entries that start something other than a Linux kernel are hidden, broken ones are reported in the menu.
+It reads its boot entries from `loader/entries/*.conf` on the partition it was started from. The files follow the [Boot Loader Specification](https://uapi-group.org/specifications/specs/boot_loader_specification/). They start Linux kernels (`linux`) or any other EFI program (`efi`), such as the UEFI shell:
+
+```
+title UEFI shell
+efi /EFI/tools/shellx64.efi
+```
+
+The program must be on the same partition. When it exits, the menu opens. Entries for other architectures or unified kernel images are hidden, broken ones are reported in the menu.
 
 `loader/loader.conf` takes these settings of [systemd-boot](https://www.freedesktop.org/software/systemd/man/latest/loader.conf.html):
 
@@ -10,7 +17,7 @@ It reads its boot entries from `loader/entries/*.conf` on the partition it was s
 - `default`: a pattern such as `arch-*.conf` for the file name of the default entry. Without a match, the first entry is the default.
 - `editor`: `no` turns off editing the command line. It is on by default, which lets anyone at the keyboard start a root shell on an unencrypted system.
 
-In the menu, the arrow keys, Home and End select an entry and Enter boots it. `e` edits its kernel command line first. The change applies to that boot only. On a serial console, the firmware may not understand the Home, End and Delete keys of your terminal and take them for Esc.
+In the menu, the arrow keys, Home and End select an entry and Enter boots it. `e` edits its command line first. The change applies to that boot only. On a serial console, the firmware may not understand the Home, End and Delete keys of your terminal and take them for Esc.
 
 When a boot fails, the menu opens and shows the error, unless it is disabled.
 
