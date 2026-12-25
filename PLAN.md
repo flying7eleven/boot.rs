@@ -40,6 +40,7 @@ The author, on x86_64 UEFI machines. The repository is public, but supporting ot
 - `core`: `no_std` library with parsing, sorting, menu and editor state. No UEFI dependency, tested on the host
 - `loader`: thin UEFI application on the `uefi` crate, tested in QEMU
 - `test-app`: EFI program that prints the command line and initrd it received
+- `init`: the only program of the Linux system that tests boot, prints the command line and a file from the initrd
 - `xtask`: builds the boot partition, runs QEMU, checks serial output
 - `fuzz`: `cargo-fuzz` targets, the only part that needs nightly
 
@@ -72,5 +73,4 @@ Work stops for review after each milestone.
 ## Open questions
 
 - What would make this not worth continuing?
-- Which kernel does CI boot: the runner's packaged one or a pinned download?
 - When Secure Boot returns: own keys only, and how is the initrd protected? Already decided: the command-line editor is disabled while it is active
