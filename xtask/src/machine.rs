@@ -1,5 +1,7 @@
 use std::{
-    fs, io,
+    borrow::Cow,
+    fs,
+    io::{self, Write},
     path::Path,
     process::{Child, Command, Stdio},
     time::Duration,
@@ -25,7 +27,7 @@ impl Machine {
     /// files of the machine.
     pub fn boot(directory: &Path, files: &[(&str, &[u8])]) -> Result<Self> {
         let mut child = prepare(directory, files)?
-            .stdin(Stdio::null())
+            .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
             .with_context(|| format!("could not run {QEMU}"))?;
@@ -38,6 +40,19 @@ impl Machine {
 
     pub fn expect(&mut self, marker: &str, timeout: Duration) -> Result<()> {
         self.console.expect(marker, timeout)
+    }
+
+    /// Everything the machine wrote until the last expected marker appeared.
+    #[must_use]
+    pub fn output(&self) -> Cow<'_, str> {
+        self.console.text()
+    }
+
+    /// Types on the serial console.
+    pub fn send(&mut self, keys: &str) -> Result<()> {
+        let mut input = self.child.stdin.as_ref().context("QEMU has no stdin")?;
+        input.write_all(keys.as_bytes())?;
+        Ok(())
     }
 }
 

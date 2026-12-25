@@ -22,6 +22,8 @@ pub struct Console {
     chunks: Receiver<Vec<u8>>,
     state: State,
     text: Vec<u8>,
+    /// The end of the last expected marker.
+    position: usize,
 }
 
 impl Console {
@@ -32,22 +34,24 @@ impl Console {
             chunks,
             state: State::Text,
             text: Vec::new(),
+            position: 0,
         }
     }
 
-    /// Waits until everything received so far contains `marker`.
+    /// Waits for `marker` after the previously expected one.
     pub fn expect(&mut self, marker: &str, timeout: Duration) -> Result<()> {
         let deadline = Instant::now() + timeout;
-        let mut searched = 0;
+        let mut searched = self.position;
         loop {
-            if self.text[searched..]
+            let found = self.text[searched..]
                 .windows(marker.len())
-                .any(|window| window == marker.as_bytes())
-            {
+                .position(|window| window == marker.as_bytes());
+            if let Some(start) = found {
+                self.position = searched + start + marker.len();
                 return Ok(());
             }
             // The marker may have started at the end of the searched text.
-            searched = self.text.len().saturating_sub(marker.len() - 1);
+            searched = searched.max(self.text.len().saturating_sub(marker.len() - 1));
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
                 bail!("timed out waiting for {marker:?}, got:\n{}", self.text());
@@ -62,7 +66,9 @@ impl Console {
         }
     }
 
-    fn text(&self) -> Cow<'_, str> {
+    /// Everything received while waiting for markers.
+    #[must_use]
+    pub fn text(&self) -> Cow<'_, str> {
         String::from_utf8_lossy(&self.text)
     }
 
@@ -162,6 +168,21 @@ mod tests {
             .expect("missing", LONG)
             .unwrap_err();
         assert!(error.to_string().ends_with("got:\nhello"), "{error}");
+    }
+
+    #[test]
+    fn expects_markers_in_order() {
+        let mut console = console(b"one two one");
+        console.expect("two", LONG).unwrap();
+        console.expect("one", LONG).unwrap();
+        assert!(console.expect("one", LONG).is_err());
+    }
+
+    #[test]
+    fn a_failed_expectation_consumes_nothing() {
+        let mut console = console(b"one two");
+        assert!(console.expect("three", LONG).is_err());
+        console.expect("one", LONG).unwrap();
     }
 
     #[test]
