@@ -73,7 +73,7 @@ impl Menu {
     }
 }
 
-/// A distinct name for every entry.
+/// A name for every entry that tells entries with the same title apart.
 #[must_use]
 pub fn labels(entries: &[Entry]) -> Vec<String> {
     let mut labels: Vec<String> = entries

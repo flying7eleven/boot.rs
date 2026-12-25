@@ -31,6 +31,7 @@ impl Config {
     pub fn parse(text: &str) -> Self {
         let mut config = Self::default();
         for (key, value) in lines::pairs(text) {
+            let value = unquote(value);
             match key {
                 "timeout" => {
                     if let Some(timeout) = parse_timeout(value) {
@@ -56,6 +57,14 @@ impl Config {
             })
             .unwrap_or(0)
     }
+}
+
+/// Boot entries keep their quotes, because their values are literal.
+fn unquote(value: &str) -> &str {
+    ['"', '\'']
+        .into_iter()
+        .find_map(|quote| value.strip_prefix(quote)?.strip_suffix(quote))
+        .unwrap_or(value)
 }
 
 fn parse_timeout(value: &str) -> Option<Timeout> {
@@ -96,6 +105,19 @@ mod tests {
                 default: Some("arch-*.conf".into()),
             }
         );
+    }
+
+    #[test]
+    fn removes_quotes_like_systemd_boot() {
+        for (text, default) in [
+            (r#"default "a b""#, "a b"),
+            ("default 'a'", "a"),
+            (r#"default "a'"#, r#""a'"#),
+            (r#"default ""#, r#"""#),
+        ] {
+            assert_eq!(Config::parse(text).default.as_deref(), Some(default));
+        }
+        assert_eq!(Config::parse(r#"timeout "5""#).timeout, Timeout::Seconds(5));
     }
 
     #[test]
