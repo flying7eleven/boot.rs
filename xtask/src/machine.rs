@@ -42,7 +42,8 @@ impl Machine {
         self.console.expect(marker, timeout)
     }
 
-    /// Everything the machine wrote until the last expected marker appeared.
+    /// Everything received from the machine, at least up to the last expected
+    /// marker.
     #[must_use]
     pub fn output(&self) -> Cow<'_, str> {
         self.console.text()

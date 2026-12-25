@@ -28,13 +28,18 @@ const FIRST_ENTRY_ROW: usize = 2;
 /// The greeting, two empty rows, the status and the final row with the cursor.
 const OTHER_ROWS: usize = 5;
 
-/// Whether a key is pressed during startup.
-pub fn is_requested() -> Result<bool> {
-    let events = [key_event()?, timer(TimerTrigger::Relative(KEY_DELAY))?];
+/// Whether a key is pressed during startup. A broken keyboard counts as no key,
+/// so that it does not keep the machine from booting.
+pub fn is_requested() -> bool {
+    wait_for_key(KEY_DELAY).is_ok() && read_key().is_some()
+}
+
+fn wait_for_key(limit: Duration) -> Result<()> {
+    let events = [timer(TimerTrigger::Relative(limit))?, key_event()?];
     wait(&events)?;
-    let [_, timer] = events;
+    let [timer, _] = events;
     boot::close_event(timer)?;
-    Ok(read_key()?.is_some())
+    Ok(())
 }
 
 /// Lets the user choose among `labels`, of which there must be at least one.
@@ -47,32 +52,34 @@ pub fn choose(
     messages: &[String],
 ) -> Result<usize> {
     let mut menu = Menu::new(labels.len(), selected, timeout);
-    let view = View::new(labels, messages)?;
+    let view = View::new(labels, messages);
+    // The first event wins if several happened, and keys must not hold up the
+    // countdown.
+    let events = [timer(TimerTrigger::Periodic(SECOND))?, key_event()?];
     // The firmware would reset the machine while the menu waits for a choice.
     // This fails only if there is no watchdog.
     let _ = boot::set_watchdog_timer(0, WATCHDOG_CODE, None);
 
-    let events = [key_event()?, timer(TimerTrigger::Periodic(SECOND))?];
-    view.draw(&menu)?;
+    view.draw(&menu);
     'menu: loop {
-        if wait(&events)? == 0 {
-            while let Some(key) = read_key()? {
+        if wait(&events)? == 1 {
+            while let Some(key) = read_key() {
                 if menu.press(key) {
                     break 'menu;
                 }
             }
-            view.draw(&menu)?;
+            view.draw(&menu);
         } else if menu.remaining().is_some() {
             if menu.tick() {
                 break;
             }
-            view.draw_status(&menu)?;
+            view.draw_status(&menu);
         }
     }
-    let [_, timer] = events;
+    let [timer, _] = events;
     boot::close_event(timer)?;
 
-    system::with_stdout(Output::clear)?;
+    control(Output::clear);
     let _ = boot::set_watchdog_timer(WATCHDOG_TIMEOUT, WATCHDOG_CODE, None);
     Ok(menu.selected())
 }
@@ -87,25 +94,27 @@ struct View<'a> {
 }
 
 impl<'a> View<'a> {
-    fn new(labels: &'a [String], messages: &[String]) -> Result<Self> {
-        let (columns, rows) = system::with_stdout(|output| output.current_mode())?
+    fn new(labels: &'a [String], messages: &[String]) -> Self {
+        let (columns, rows) = system::with_stdout(|output| output.current_mode())
+            .ok()
+            .flatten()
             .map_or((80, 25), |mode| (mode.columns(), mode.rows()));
-        let width = columns - 1;
+        let width = columns.saturating_sub(1).max(1);
         let messages: Vec<String> = messages
             .iter()
             .flat_map(|message| wrap(message, width))
             .take(rows / 3)
             .collect();
-        Ok(Self {
+        Self {
             labels,
             width,
             entry_rows: rows.saturating_sub(OTHER_ROWS + messages.len()).max(1),
             messages,
-        })
+        }
     }
 
-    fn draw(&self, menu: &Menu) -> Result<()> {
-        system::with_stdout(Output::clear)?;
+    fn draw(&self, menu: &Menu) {
+        control(Output::clear);
         print_line(GREETING);
         print_line("");
         for index in menu.visible(self.entry_rows) {
@@ -116,30 +125,28 @@ impl<'a> View<'a> {
                 .chain(self.labels[index].chars())
                 .take(self.width)
                 .collect();
-            set_inverted(selected)?;
+            set_inverted(selected);
             print(&row);
-            set_inverted(false)?;
+            set_inverted(false);
             print_line("");
         }
         print_line("");
-        self.draw_status(menu)?;
+        self.draw_status(menu);
         print_line("");
         for message in &self.messages {
             print_line(message);
         }
-        Ok(())
     }
 
-    fn draw_status(&self, menu: &Menu) -> Result<()> {
+    fn draw_status(&self, menu: &Menu) {
         let row = FIRST_ENTRY_ROW + menu.visible(self.entry_rows).len() + 1;
-        system::with_stdout(|output| output.set_cursor_position(0, row))?;
+        control(|output| output.set_cursor_position(0, row));
         let status = match menu.remaining() {
             Some(seconds) => format!("Booting in {seconds} s, press any key to stop."),
             None => String::from("Select with the arrow keys, boot with Enter."),
         };
         // The padding covers a longer countdown that was there before.
         print(&format!("{status:<50}"));
-        Ok(())
     }
 }
 
@@ -151,30 +158,34 @@ fn wrap(text: &str, width: usize) -> Vec<String> {
         .collect()
 }
 
-fn set_inverted(inverted: bool) -> Result<()> {
+fn set_inverted(inverted: bool) {
     let (foreground, background) = if inverted {
         (Color::Black, Color::LightGray)
     } else {
         (Color::LightGray, Color::Black)
     };
-    system::with_stdout(|output| output.set_color(foreground, background))?;
-    Ok(())
+    control(|output| output.set_color(foreground, background));
+}
+
+/// A console that rejects a command must not keep the machine from booting.
+fn control(command: impl FnMut(&mut Output) -> uefi::Result) {
+    let _ = system::with_stdout(command);
 }
 
 fn key_event() -> Result<Event> {
     Ok(system::with_stdin(|input| input.wait_for_key_event())?)
 }
 
-fn read_key() -> Result<Option<Key>> {
-    let key = system::with_stdin(text::Input::read_key)?;
-    Ok(key.map(|key| match key {
+fn read_key() -> Option<Key> {
+    let key = system::with_stdin(text::Input::read_key).ok()??;
+    Some(match key {
         text::Key::Special(ScanCode::UP) => Key::Up,
         text::Key::Special(ScanCode::DOWN) => Key::Down,
         text::Key::Special(ScanCode::HOME) => Key::First,
         text::Key::Special(ScanCode::END) => Key::Last,
         text::Key::Printable(character) if char::from(character) == '\r' => Key::Enter,
         _ => Key::Other,
-    }))
+    })
 }
 
 fn timer(trigger: TimerTrigger) -> Result<Event> {

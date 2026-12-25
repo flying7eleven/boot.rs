@@ -186,3 +186,16 @@ fn reports_an_empty_entry_directory() {
         &[r"error: there are no boot entries in \loader\entries"],
     );
 }
+
+#[test]
+fn a_failed_boot_does_not_hide_broken_entries() {
+    let files = [ONE, BROKEN, ("loader/entries/no-kernel.conf", &b""[..])];
+    expect(
+        &mut boot("menu-failure-and-broken", &files),
+        &[
+            "> Broken",
+            r"error: could not load \test\missing",
+            r"error: could not use \loader\entries\no-kernel.conf",
+        ],
+    );
+}

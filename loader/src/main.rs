@@ -40,9 +40,9 @@ fn run() -> Result<()> {
     let (entries, problems) = entries::find(&mut files)?;
     drop(files);
 
-    let mut messages: Vec<String> = problems.iter().map(describe).collect();
-    for message in &messages {
-        print_line(message);
+    let problems: Vec<String> = problems.iter().map(describe).collect();
+    for problem in &problems {
+        print_line(problem);
     }
     ensure!(
         !entries.is_empty(),
@@ -54,19 +54,20 @@ fn run() -> Result<()> {
     let mut selected = config.default_entry(&entries);
     let (mut show_menu, mut countdown) = match config.timeout {
         Timeout::Disabled => return linux::boot(&entries[selected]),
-        Timeout::Hidden => (menu::is_requested()?, None),
+        Timeout::Hidden => (menu::is_requested(), None),
         Timeout::Seconds(seconds) => (true, Some(seconds)),
         Timeout::Never => (true, None),
     };
+    let mut messages = problems.clone();
     loop {
         if show_menu {
             selected = menu::choose(&labels, selected, countdown, &messages)?;
         }
-        messages = [match linux::boot(&entries[selected]) {
+        let result = match linux::boot(&entries[selected]) {
             Ok(()) => format!("{} exited", labels[selected]),
             Err(error) => describe(&error),
-        }]
-        .into();
+        };
+        messages = [&[result], &problems[..]].concat();
         (show_menu, countdown) = (true, None);
     }
 }
