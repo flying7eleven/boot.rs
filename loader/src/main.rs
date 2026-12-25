@@ -4,8 +4,11 @@
 extern crate alloc;
 
 mod console;
+mod editor;
 mod entries;
+mod events;
 mod initrd;
+mod keyboard;
 mod linux;
 mod menu;
 mod partition;
@@ -53,17 +56,23 @@ fn run() -> Result<()> {
     let labels = labels(&entries);
     let mut selected = config.default_entry(&entries);
     let (mut show_menu, mut countdown) = match config.timeout {
-        Timeout::Disabled => return linux::boot(&entries[selected]),
+        Timeout::Disabled => {
+            let entry = &entries[selected];
+            return linux::boot(entry, &entry.options);
+        }
         Timeout::Hidden => (menu::is_requested(), None),
         Timeout::Seconds(seconds) => (true, Some(seconds)),
         Timeout::Never => (true, None),
     };
     let mut messages = problems.clone();
     loop {
-        if show_menu {
-            selected = menu::choose(&labels, selected, countdown, &messages)?;
-        }
-        let result = match linux::boot(&entries[selected]) {
+        let options;
+        (selected, options) = if show_menu {
+            menu::choose(&entries, &labels, selected, countdown, &messages)?
+        } else {
+            (selected, entries[selected].options.clone())
+        };
+        let result = match linux::boot(&entries[selected], &options) {
             Ok(()) => format!("{} exited", labels[selected]),
             Err(error) => describe(&error),
         };

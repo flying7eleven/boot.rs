@@ -16,3 +16,10 @@ pub fn boot(name: &str, files: &[(&str, &[u8])]) -> Machine {
     let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     Machine::boot(&directory, &disk).unwrap()
 }
+
+/// Waits for all markers in the given order.
+pub fn expect(machine: &mut Machine, markers: &[&str]) {
+    for marker in markers {
+        machine.expect(marker, TIMEOUT).unwrap();
+    }
+}

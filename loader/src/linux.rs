@@ -18,13 +18,13 @@ use uefi::{
 
 use crate::{initrd::Registration, partition};
 
-/// Starts the kernel of a boot entry. Only returns if that fails or the
+/// Starts the kernel of a boot entry with the command line `options`. Only returns if that fails or the
 /// started program exits.
-pub fn boot(entry: &Entry) -> Result<()> {
+pub fn boot(entry: &Entry, options: &str) -> Result<()> {
     let mut files = partition::open()?;
     let kernel = efi_path(&entry.linux)?;
-    let options = CString16::try_from(entry.options.as_str())
-        .context("the options contain unsupported characters")?;
+    let options =
+        CString16::try_from(options).context("the options contain unsupported characters")?;
     let initrds = entry
         .initrds
         .iter()

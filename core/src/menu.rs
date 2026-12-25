@@ -10,7 +10,15 @@ pub enum Key {
     First,
     Last,
     Enter,
+    Edit,
     Other,
+}
+
+/// What to do with the selected entry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    Boot,
+    Edit,
 }
 
 /// Selection and countdown of a menu with at least one entry.
@@ -41,8 +49,7 @@ impl Menu {
         self.remaining
     }
 
-    /// Returns whether to boot the selected entry.
-    pub fn press(&mut self, key: Key) -> bool {
+    pub fn press(&mut self, key: Key) -> Option<Action> {
         self.remaining = None;
         let last = self.entries - 1;
         match key {
@@ -50,9 +57,11 @@ impl Menu {
             Key::Down => self.selected = last.min(self.selected + 1),
             Key::First => self.selected = 0,
             Key::Last => self.selected = last,
-            Key::Enter | Key::Other => {}
+            Key::Enter => return Some(Action::Boot),
+            Key::Edit => return Some(Action::Edit),
+            Key::Other => {}
         }
-        key == Key::Enter
+        None
     }
 
     /// Lets a second pass. Returns whether to boot the selected entry.
@@ -117,10 +126,11 @@ mod tests {
             (Key::Down, 1),
             (Key::Other, 1),
         ] {
-            assert!(!menu.press(key));
+            assert_eq!(menu.press(key), None);
             assert_eq!(menu.selected(), selected, "{key:?}");
         }
-        assert!(menu.press(Key::Enter));
+        assert_eq!(menu.press(Key::Edit), Some(Action::Edit));
+        assert_eq!(menu.press(Key::Enter), Some(Action::Boot));
         assert_eq!(menu.selected(), 1);
     }
 
@@ -136,9 +146,13 @@ mod tests {
 
     #[test]
     fn any_key_stops_the_countdown() {
-        for key in [Key::Up, Key::Other] {
+        for (key, action) in [
+            (Key::Up, None),
+            (Key::Other, None),
+            (Key::Edit, Some(Action::Edit)),
+        ] {
             let mut menu = Menu::new(2, 0, Some(1));
-            assert!(!menu.press(key));
+            assert_eq!(menu.press(key), action);
             assert_eq!(menu.remaining(), None);
             assert!(!menu.tick());
         }

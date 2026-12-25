@@ -2,8 +2,7 @@ mod common;
 
 use std::time::Duration;
 
-use common::{TIMEOUT, boot};
-use xtask::machine::Machine;
+use common::{boot, expect};
 
 const CONFIG: &str = "loader/loader.conf";
 const DOWN: &str = "\x1b[B";
@@ -21,12 +20,6 @@ const BROKEN: (&str, &[u8]) = (
     "loader/entries/app-3.conf",
     b"title Broken\nlinux /test/missing\n",
 );
-
-fn expect(machine: &mut Machine, markers: &[&str]) {
-    for marker in markers {
-        machine.expect(marker, TIMEOUT).unwrap();
-    }
-}
 
 #[test]
 fn boots_the_first_entry_at_once_without_configuration() {

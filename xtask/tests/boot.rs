@@ -1,6 +1,6 @@
 mod common;
 
-use common::{TIMEOUT, boot};
+use common::{TIMEOUT, boot, expect};
 
 const ENTRY: &str = "loader/entries/linux.conf";
 
@@ -21,9 +21,10 @@ fn passes_the_command_line() {
 
 #[test]
 fn starts_without_options_and_initrd() {
-    let mut machine = boot("bare", &[(ENTRY, b"linux test/app.efi\n")]);
-    machine.expect("command line []", TIMEOUT).unwrap();
-    machine.expect("initrd NOT_FOUND", TIMEOUT).unwrap();
+    expect(
+        &mut boot("bare", &[(ENTRY, b"linux test/app.efi\n")]),
+        &["command line []", "initrd NOT_FOUND"],
+    );
 }
 
 #[test]
