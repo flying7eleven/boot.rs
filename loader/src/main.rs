@@ -68,7 +68,14 @@ fn run() -> Result<()> {
     loop {
         let options;
         (selected, options) = if show_menu {
-            menu::choose(&entries, &labels, selected, countdown, &messages)?
+            menu::choose(
+                &entries,
+                &labels,
+                selected,
+                countdown,
+                config.editor,
+                &messages,
+            )?
         } else {
             (selected, entries[selected].options.clone())
         };

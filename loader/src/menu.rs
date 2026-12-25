@@ -49,16 +49,18 @@ fn wait_for_key(limit: Duration) -> Result<()> {
 /// Lets the user choose among `entries`, of which there must be at least one.
 /// Returns the index of the entry and its command line, which may be edited.
 ///
-/// Boots the selected entry after `timeout` seconds without a key.
+/// Boots the selected entry after `timeout` seconds without a key. The command
+/// line can only be edited if `editable`.
 pub fn choose(
     entries: &[Entry],
     labels: &[String],
     selected: usize,
     timeout: Option<u32>,
+    editable: bool,
     messages: &[String],
 ) -> Result<(usize, String)> {
     let mut menu = Menu::new(labels.len(), selected, timeout);
-    let view = View::new(labels, messages);
+    let view = View::new(labels, editable, messages);
     // The first event wins if several happened, and keys must not hold up the
     // countdown.
     let events = [
@@ -76,13 +78,13 @@ pub fn choose(
                 let entry = &entries[menu.selected()];
                 match menu.press(key) {
                     Some(Action::Boot) => break 'menu entry.options.clone(),
-                    Some(Action::Edit) => {
+                    Some(Action::Edit) if editable => {
                         let label = &labels[menu.selected()];
                         if let Some(options) = editor::edit(label, &entry.options)? {
                             break 'menu options;
                         }
                     }
-                    None => {}
+                    Some(Action::Edit) | None => {}
                 }
             }
             view.draw(&menu);
@@ -103,13 +105,14 @@ pub fn choose(
 
 struct View<'a> {
     labels: &'a [String],
+    editable: bool,
     messages: Vec<String>,
     width: usize,
     entry_rows: usize,
 }
 
 impl<'a> View<'a> {
-    fn new(labels: &'a [String], messages: &[String]) -> Self {
+    fn new(labels: &'a [String], editable: bool, messages: &[String]) -> Self {
         let (_, rows) = console::size();
         let width = console::width();
         let messages: Vec<String> = messages
@@ -119,6 +122,7 @@ impl<'a> View<'a> {
             .collect();
         Self {
             labels,
+            editable,
             width,
             entry_rows: rows.saturating_sub(OTHER_ROWS + messages.len()).max(1),
             messages,
@@ -155,7 +159,10 @@ impl<'a> View<'a> {
         control(|output| output.set_cursor_position(0, row));
         let status = match menu.remaining() {
             Some(seconds) => format!("Booting in {seconds} s, press any key to stop."),
-            None => String::from("Select with the arrow keys, boot with Enter, edit with e."),
+            None if self.editable => {
+                String::from("Select with the arrow keys, boot with Enter, edit with e.")
+            }
+            None => String::from("Select with the arrow keys, boot with Enter."),
         };
         // The padding covers a longer countdown that was there before.
         print(&format!("{status:<50}"));

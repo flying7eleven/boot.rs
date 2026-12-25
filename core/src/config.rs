@@ -17,11 +17,23 @@ pub enum Timeout {
 }
 
 /// The settings of `loader.conf`, a subset of those of systemd-boot.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Config {
     pub timeout: Timeout,
     /// A pattern for the file name of the default entry.
     pub default: Option<String>,
+    /// Whether the command line may be edited.
+    pub editor: bool,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            timeout: Timeout::default(),
+            default: None,
+            editor: true,
+        }
+    }
 }
 
 impl Config {
@@ -39,6 +51,11 @@ impl Config {
                     }
                 }
                 "default" => config.default = Some(value.into()),
+                "editor" => {
+                    if let Some(editor) = parse_boolean(value) {
+                        config.editor = editor;
+                    }
+                }
                 _ => {}
             }
         }
@@ -56,6 +73,18 @@ impl Config {
                     .position(|entry| glob::matches(pattern, &entry.id))
             })
             .unwrap_or(0)
+    }
+}
+
+fn parse_boolean(value: &str) -> Option<bool> {
+    let is_one_of =
+        |values: [&str; 6]| values.iter().any(|other| value.eq_ignore_ascii_case(other));
+    if is_one_of(["1", "yes", "y", "true", "t", "on"]) {
+        Some(true)
+    } else if is_one_of(["0", "no", "n", "false", "f", "off"]) {
+        Some(false)
+    } else {
+        None
     }
 }
 
@@ -88,6 +117,7 @@ mod tests {
         let expected = Config {
             timeout: Timeout::Hidden,
             default: None,
+            editor: true,
         };
         assert_eq!(Config::parse(""), expected);
         assert_eq!(
@@ -103,8 +133,23 @@ mod tests {
             Config {
                 timeout: Timeout::Seconds(5),
                 default: Some("arch-*.conf".into()),
+                editor: true,
             }
         );
+    }
+
+    #[test]
+    fn the_editor_can_be_turned_off() {
+        assert!(Config::parse("").editor);
+        for value in ["no", "No", "n", "false", "f", "off", "0"] {
+            let text = ["editor ", value].concat();
+            assert!(!Config::parse(&text).editor, "{value}");
+        }
+        for value in ["yes", "y", "true", "T", "on", "1"] {
+            let text = ["editor no\neditor ", value].concat();
+            assert!(Config::parse(&text).editor, "{value}");
+        }
+        assert!(!Config::parse("editor no\neditor maybe").editor);
     }
 
     #[test]
