@@ -115,3 +115,11 @@ fn can_be_turned_off() {
     expect(&mut machine, &["command line [one]"]);
     assert!(!machine.output().contains("Edit"), "{}", machine.output());
 }
+
+#[test]
+fn an_emptied_command_line_is_not_passed() {
+    let mut machine = edit("edit-clear", "options ab\n");
+    machine.send(&BACKSPACE.repeat(2)).unwrap();
+    machine.send(ENTER).unwrap();
+    expect(&mut machine, &["no command line"]);
+}

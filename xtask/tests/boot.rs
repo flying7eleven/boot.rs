@@ -35,8 +35,8 @@ fn reports_a_missing_entry_directory() {
 }
 
 #[test]
-fn reports_an_entry_without_a_kernel() {
-    boot("no-linux-key", &[(ENTRY, b"title Nothing\n")])
+fn reports_an_entry_without_a_program() {
+    boot("no-program", &[(ENTRY, b"title Nothing\n")])
         .expect("the entry has neither a linux nor an efi key", TIMEOUT)
         .unwrap();
 }

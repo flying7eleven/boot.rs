@@ -210,9 +210,3 @@ fn starts_efi_programs_and_returns_to_the_menu() {
         machine.send(DOWN).unwrap();
     }
 }
-
-#[test]
-fn passes_no_command_line_without_options() {
-    let files: [(&str, &[u8]); 1] = [("loader/entries/tool.conf", b"efi /test/app.efi\n")];
-    expect(&mut boot("menu-efi-bare", &files), &["no command line"]);
-}
