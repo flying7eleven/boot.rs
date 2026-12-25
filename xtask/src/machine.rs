@@ -78,7 +78,9 @@ pub fn prepare(directory: &Path, files: &[(&str, &[u8])]) -> Result<Command> {
         .args(["-serial", "mon:stdio"])
         .args(["-drive", "if=pflash,format=raw,readonly=on,file=code.fd"])
         .args(["-drive", "if=pflash,format=raw,file=vars.fd"])
-        .args(["-drive", "format=raw,file=fat:rw:esp"]);
+        // With the default SATA disk, the firmware sometimes waits forever before it
+        // looks for a boot program, mostly when several machines start at once.
+        .args(["-drive", "if=virtio,format=raw,file=fat:rw:esp"]);
     Ok(command)
 }
 
