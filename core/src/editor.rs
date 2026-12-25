@@ -44,14 +44,14 @@ impl Editor {
                     self.cursor += 1;
                 }
             }
-            Edit::Backspace => {
+            // Terminals send DEL for their backspace key, which some firmware reports
+            // as Delete. At the end of the text, it can only be meant that way.
+            Edit::Delete if self.cursor < self.text.len() => {
+                self.text.remove(self.cursor);
+            }
+            Edit::Backspace | Edit::Delete => {
                 if self.cursor > 0 {
                     self.cursor -= 1;
-                    self.text.remove(self.cursor);
-                }
-            }
-            Edit::Delete => {
-                if self.cursor < self.text.len() {
                     self.text.remove(self.cursor);
                 }
             }
@@ -120,8 +120,14 @@ mod tests {
     fn stops_at_both_ends() {
         let edits = [Edit::Home, Edit::Left, Edit::Backspace, Edit::Insert('x')];
         assert_eq!(edited("a", &edits), "xa");
-        let edits = [Edit::Right, Edit::Delete, Edit::Insert('x')];
+        let edits = [Edit::Right, Edit::Insert('x')];
         assert_eq!(edited("a", &edits), "ax");
+        assert_eq!(edited("", &[Edit::Delete, Edit::Backspace]), "");
+    }
+
+    #[test]
+    fn delete_at_the_end_works_like_backspace() {
+        assert_eq!(edited("abc", &[Edit::Delete, Edit::Delete]), "a");
     }
 
     #[test]
