@@ -22,10 +22,16 @@ pub fn compare(mut a: &str, mut b: &str) -> Ordering {
 
         let is_digit = |character: char| character.is_ascii_digit();
         let order = if a.starts_with(is_digit) || b.starts_with(is_digit) {
-            let a = take_prefix(&mut a, is_digit).trim_start_matches('0');
-            let b = take_prefix(&mut b, is_digit).trim_start_matches('0');
-            // Without leading zeroes, the longer number is the bigger one.
-            a.len().cmp(&b.len()).then_with(|| a.cmp(b))
+            let a = take_prefix(&mut a, is_digit);
+            let b = take_prefix(&mut b, is_digit);
+            // The specification treats a missing number as 0, which gives no
+            // consistent order. Like systemd, treat it as lower than any number.
+            b.is_empty().cmp(&a.is_empty()).then_with(|| {
+                let a = a.trim_start_matches('0');
+                let b = b.trim_start_matches('0');
+                // Without leading zeroes, the longer number is the bigger one.
+                a.len().cmp(&b.len()).then_with(|| a.cmp(b))
+            })
         } else {
             let is_letter = |character: char| character.is_ascii_alphabetic();
             take_prefix(&mut a, is_letter).cmp(take_prefix(&mut b, is_letter))
@@ -64,6 +70,8 @@ fn take_prefix<'a>(text: &mut &'a str, belongs: impl Fn(char) -> bool) -> &'a st
 
 #[cfg(test)]
 mod tests {
+    use alloc::{format, string::String, vec};
+
     use super::*;
 
     fn assert_order(a: &str, b: &str, order: Ordering) {
@@ -135,6 +143,42 @@ mod tests {
             "99999999999999999999999",
             Ordering::Less,
         );
+    }
+
+    /// Sorting may panic unless the order is a total one.
+    #[test]
+    fn is_a_total_order_for_all_short_versions() {
+        let mut versions = vec![String::new()];
+        let mut start = 0;
+        for _ in 0..3 {
+            let end = versions.len();
+            for index in start..end {
+                for character in "01aB.-~^_".chars() {
+                    versions.push(format!("{}{character}", versions[index]));
+                }
+            }
+            start = end;
+        }
+        versions.sort_by(|a, b| compare(a, b));
+
+        let mut rank = 0;
+        let mut ranks = vec![0];
+        for pair in versions.windows(2) {
+            rank += u32::from(compare(&pair[0], &pair[1]).is_ne());
+            ranks.push(rank);
+        }
+        for (a, rank_of_a) in versions.iter().zip(&ranks) {
+            for (b, rank_of_b) in versions.iter().zip(&ranks) {
+                assert_eq!(compare(a, b), rank_of_a.cmp(rank_of_b), "{a:?} {b:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn letters_are_lower_than_any_number() {
+        assert_order("a", "0", Ordering::Less);
+        assert_order("aa^", "0a.", Ordering::Less);
+        assert_order("1a", "1.0", Ordering::Greater);
     }
 
     #[test]
