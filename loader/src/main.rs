@@ -1,10 +1,20 @@
 #![no_main]
 #![no_std]
 
-use uefi::prelude::*;
+extern crate alloc;
+
+mod linux;
+
+use uefi::{prelude::*, println};
 
 #[entry]
 fn main() -> Status {
-    uefi::println!("boot.rs {}", env!("CARGO_PKG_VERSION"));
-    Status::SUCCESS
+    println!("boot.rs {}", env!("CARGO_PKG_VERSION"));
+    match linux::boot() {
+        Ok(()) => Status::SUCCESS,
+        Err(error) => {
+            println!("error: {error:#}");
+            Status::LOAD_ERROR
+        }
+    }
 }

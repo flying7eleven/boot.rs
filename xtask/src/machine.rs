@@ -9,6 +9,9 @@ use anyhow::{Context, Result};
 
 use crate::{console::Console, firmware::Firmware};
 
+/// Where firmware looks for a boot program on a disk it has no boot option for.
+pub const DEFAULT_BOOT_PATH: &str = "EFI/BOOT/BOOTX64.EFI";
+
 const QEMU: &str = "qemu-system-x86_64";
 
 /// A running virtual machine, stopped when dropped.
@@ -18,10 +21,10 @@ pub struct Machine {
 }
 
 impl Machine {
-    /// Boots `image` as the default boot program of an otherwise empty disk.
-    /// `directory` is replaced and holds the files of the machine.
-    pub fn boot(directory: &Path, image: &Path) -> Result<Self> {
-        let mut child = prepare(directory, image)?
+    /// Boots from a disk with `files`. `directory` is replaced and holds the
+    /// files of the machine.
+    pub fn boot(directory: &Path, files: &[(&str, &[u8])]) -> Result<Self> {
+        let mut child = prepare(directory, files)?
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .spawn()
@@ -45,9 +48,9 @@ impl Drop for Machine {
     }
 }
 
-/// Replaces `directory` with the files of a machine that boots `image`, and
-/// returns the QEMU command that starts it.
-pub fn prepare(directory: &Path, image: &Path) -> Result<Command> {
+/// Replaces `directory` with a machine that has `files`, given as path and
+/// content, on its disk. Returns the QEMU command that starts it.
+pub fn prepare(directory: &Path, files: &[(&str, &[u8])]) -> Result<Command> {
     let firmware = Firmware::locate()?;
     match fs::remove_dir_all(directory) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => {
@@ -55,17 +58,14 @@ pub fn prepare(directory: &Path, image: &Path) -> Result<Command> {
         }
         _ => {}
     }
-    let boot = directory.join("esp/EFI/BOOT");
-    fs::create_dir_all(&boot).with_context(|| format!("could not create {}", boot.display()))?;
-    for (from, to) in [
-        (image, boot.join("BOOTX64.EFI")),
-        (&firmware.code, directory.join("code.fd")),
-        (&firmware.vars, directory.join("vars.fd")),
-    ] {
-        // Unlike fs::copy, this drops a read-only flag. QEMU writes to vars.fd.
-        fs::read(from)
-            .and_then(|content| fs::write(&to, content))
-            .with_context(|| format!("could not copy {} to {}", from.display(), to.display()))?;
+    for (path, content) in files {
+        write(&directory.join("esp").join(path), content)?;
+    }
+    // Unlike a plain copy, this drops a read-only flag. QEMU writes to vars.fd.
+    for (from, to) in [(&firmware.code, "code.fd"), (&firmware.vars, "vars.fd")] {
+        let content =
+            fs::read(from).with_context(|| format!("could not read {}", from.display()))?;
+        write(&directory.join(to), &content)?;
     }
 
     // Relative paths, because QEMU gives commas and colons in paths a meaning.
@@ -74,10 +74,17 @@ pub fn prepare(directory: &Path, image: &Path) -> Result<Command> {
         .current_dir(directory)
         .args(["-nodefaults", "-no-reboot", "-display", "none"])
         .args(["-machine", "q35", "-accel", "kvm", "-accel", "tcg"])
-        .args(["-m", "256M"])
+        .args(["-m", "512M"])
         .args(["-serial", "mon:stdio"])
         .args(["-drive", "if=pflash,format=raw,readonly=on,file=code.fd"])
         .args(["-drive", "if=pflash,format=raw,file=vars.fd"])
         .args(["-drive", "format=raw,file=fat:rw:esp"]);
     Ok(command)
+}
+
+fn write(path: &Path, content: &[u8]) -> Result<()> {
+    path.parent()
+        .map_or(Ok(()), fs::create_dir_all)
+        .and_then(|()| fs::write(path, content))
+        .with_context(|| format!("could not write {}", path.display()))
 }
