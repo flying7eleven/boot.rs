@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["core", "loader", "test-app", "xtask"]
-# The UEFI programs do not build for the host, which plain cargo commands target.
+members = ["core", "init", "loader", "test-app", "xtask"]
+# Plain cargo commands target the host, on which the other packages do not run.
 default-members = ["core", "xtask"]
 
 [workspace.package]

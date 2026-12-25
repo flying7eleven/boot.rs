@@ -5,7 +5,7 @@ use std::{
 
 use anyhow::{Result, bail, ensure};
 
-use crate::build::WORKSPACE_ROOT;
+use crate::build::from_root;
 
 const PACKAGED: [(&str, &str); 2] = [
     (
@@ -29,19 +29,13 @@ impl Firmware {
         Self::locate_with(|name| env::var_os(name).map(PathBuf::from), Path::is_file)
     }
 
-    /// Relative overrides start at the workspace root, because `cargo test` and
-    /// `cargo xtask` run in different directories.
-    fn overridden(path: &Path) -> PathBuf {
-        Path::new(WORKSPACE_ROOT).join(path)
-    }
-
     fn locate_with(
         env: impl Fn(&str) -> Option<PathBuf>,
         exists: impl Fn(&Path) -> bool,
     ) -> Result<Self> {
         match (env("OVMF_CODE"), env("OVMF_VARS")) {
             (Some(code), Some(vars)) => {
-                let (code, vars) = (Self::overridden(&code), Self::overridden(&vars));
+                let (code, vars) = (from_root(&code), from_root(&vars));
                 for path in [&code, &vars] {
                     ensure!(exists(path), "{} does not exist", path.display());
                 }
@@ -72,6 +66,7 @@ impl Firmware {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::build::WORKSPACE_ROOT;
 
     const ARCH_CODE: &str = "/usr/share/edk2/x64/OVMF_CODE.4m.fd";
     const ARCH_VARS: &str = "/usr/share/edk2/x64/OVMF_VARS.4m.fd";
