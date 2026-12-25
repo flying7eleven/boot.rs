@@ -6,11 +6,12 @@ use boot_core::{entry::Entry, menu::labels};
 use libfuzzer_sys::fuzz_target;
 
 // Sorting may panic unless the order is a total one.
-fuzz_target!(|input: [(&str, Option<(&str, &str)>); 3]| {
+fuzz_target!(|input: [(&str, Option<(&str, &str, &str)>); 3]| {
     let entries = input.map(|(id, sort)| Entry {
         id: id.into(),
-        sort_key: sort.map(|(key, _)| key.into()),
-        version: sort.map(|(_, version)| version.into()),
+        sort_key: sort.map(|(key, _, _)| key.into()),
+        machine_id: sort.map(|(_, machine, _)| machine.into()),
+        version: sort.map(|(_, _, version)| version.into()),
         ..Entry::default()
     });
     for a in &entries {
