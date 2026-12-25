@@ -99,6 +99,8 @@ pub fn choose(
     boot::close_event(timer)?;
 
     console::clear();
+    // Programs expect the initial state of the console, which has a cursor.
+    control(|output| output.enable_cursor(true));
     let _ = boot::set_watchdog_timer(WATCHDOG_TIMEOUT, WATCHDOG_CODE, None);
     Ok((menu.selected(), options))
 }

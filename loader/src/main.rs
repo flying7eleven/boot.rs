@@ -9,7 +9,6 @@ mod entries;
 mod events;
 mod initrd;
 mod keyboard;
-
 mod menu;
 mod partition;
 mod program;
