@@ -34,3 +34,10 @@ path = "fuzz_targets/order.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "editor"
+path = "fuzz_targets/editor.rs"
+test = false
+doc = false
+bench = false

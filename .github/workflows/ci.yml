@@ -54,3 +54,4 @@ jobs:
       - run: cargo +nightly fuzz run entry fuzz/corpus/entry fuzz/seeds/entry -- -max_total_time=60
       - run: cargo +nightly fuzz run config -- -max_total_time=60
       - run: cargo +nightly fuzz run order -- -max_total_time=60
+      - run: cargo +nightly fuzz run editor -- -max_total_time=60
