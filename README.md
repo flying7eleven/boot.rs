@@ -9,6 +9,8 @@ It reads its boot entries from `loader/entries/*.conf` on the partition it was s
 - `timeout`: seconds until the default entry boots, `menu-force` to wait for a choice, or `menu-disabled` to never show the menu. Without it, the default entry boots at once unless a key is pressed during startup.
 - `default`: a pattern such as `arch-*.conf` for the file name of the default entry. Without a match, the first entry is the default.
 
+In the menu, the arrow keys, Home and End select an entry and Enter boots it. `e` edits its kernel command line first. The change applies to that boot only. Anyone at the keyboard can use this to get root access to an unencrypted system, unless `timeout menu-disabled` turns the menu off.
+
 When a boot fails, the menu opens and shows the error, unless it is disabled.
 
 ## Development
@@ -26,13 +28,14 @@ You need [rustup](https://rustup.rs), a C compiler for linking, QEMU, the OVMF f
 
 QEMU uses KVM when `/dev/kvm` is accessible and slower emulation otherwise.
 
-The parsers and the order of boot entries are fuzzed with a nightly compiler and [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz):
+The parsers, the order of boot entries and the command-line editor are fuzzed with a nightly compiler and [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz):
 
 ```sh
 mkdir -p fuzz/corpus/entry
 cargo +nightly fuzz run entry fuzz/corpus/entry fuzz/seeds/entry
 cargo +nightly fuzz run config
 cargo +nightly fuzz run order
+cargo +nightly fuzz run editor
 ```
 
 ## License
