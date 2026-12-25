@@ -32,7 +32,8 @@ pub fn boot() -> Result<()> {
     let text = String::from_utf8(read(&mut files, ENTRY)?)
         .ok()
         .with_context(|| format!("{ENTRY} is not valid UTF-8"))?;
-    let entry = Entry::parse(&text).with_context(|| format!("could not use {ENTRY}"))?;
+    let entry =
+        Entry::parse("linux.conf", &text).with_context(|| format!("could not use {ENTRY}"))?;
     let kernel = efi_path(&entry.linux)?;
     let options = CString16::try_from(entry.options.as_str())
         .context("the options contain unsupported characters")?;

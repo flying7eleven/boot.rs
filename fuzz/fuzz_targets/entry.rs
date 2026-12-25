@@ -4,7 +4,7 @@ use boot_core::{entry::Entry, path::to_efi};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|text: &str| {
-    let Ok(entry) = Entry::parse(text) else {
+    let Ok(entry) = Entry::parse("fuzz.conf", text) else {
         return;
     };
     for value in entry.initrds.iter().chain([&entry.linux]) {
