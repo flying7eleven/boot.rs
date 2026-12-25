@@ -13,6 +13,7 @@ use xtask::{
 
 const XTASK: &str = env!("CARGO_BIN_EXE_xtask");
 const TEMPORARY: &str = env!("CARGO_TARGET_TMPDIR");
+const TIMEOUT: Duration = Duration::from_mins(3);
 
 fn assert_run_boots(name: &str, environment: &[(&str, &Path)]) {
     // Keeps the build out of the timeout below.
@@ -27,7 +28,10 @@ fn assert_run_boots(name: &str, environment: &[(&str, &Path)]) {
         .spawn()
         .unwrap();
     let mut console = Console::new(child.stdout.take().unwrap());
-    let result = console.expect("init: message", Duration::from_mins(3));
+    let result = console
+        .expect("> Minimal Linux", TIMEOUT)
+        .and_then(|()| console.expect("  Minimal Linux with kernel messages", TIMEOUT))
+        .and_then(|()| console.expect("init: message", TIMEOUT));
     child.kill().unwrap();
     child.wait().unwrap();
     result.unwrap();

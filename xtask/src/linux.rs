@@ -13,11 +13,13 @@ use crate::{
 const PACKAGED: [&str; 2] = ["/boot/vmlinuz-linux", "/boot/vmlinuz"];
 
 pub const OPTIONS: &str = "console=ttyS0 quiet";
+const VERBOSE_OPTIONS: &str = "console=ttyS0";
 pub const MESSAGE: &str = "from the second initrd";
 
 /// A minimal Linux system, split across two initrds.
 pub struct Linux {
     entry: String,
+    verbose_entry: String,
     kernel: Vec<u8>,
     program: Vec<u8>,
     message: Vec<u8>,
@@ -34,12 +36,8 @@ impl Linux {
         })?;
         let init = fs::read(static_program("init")?)?;
         Ok(Self {
-            entry: format!(
-                "linux /linux/vmlinuz\n\
-                 initrd /linux/program.img\n\
-                 initrd /linux/message.img\n\
-                 options {OPTIONS}\n"
-            ),
+            entry: entry("Minimal Linux", 1, OPTIONS),
+            verbose_entry: entry("Minimal Linux with kernel messages", 2, VERBOSE_OPTIONS),
             kernel,
             program: cpio::archive(&[(DIRECTORY, "proc", b""), (PROGRAM, "init", &init)]),
             message: cpio::archive(&[(FILE, "message", MESSAGE.as_bytes())]),
@@ -48,14 +46,26 @@ impl Linux {
 
     /// The files to put on the disk of a machine.
     #[must_use]
-    pub fn files(&self) -> [(&str, &[u8]); 4] {
+    pub fn files(&self) -> [(&str, &[u8]); 5] {
         [
             ("loader/entries/linux.conf", self.entry.as_bytes()),
+            ("loader/entries/verbose.conf", self.verbose_entry.as_bytes()),
             ("linux/vmlinuz", &self.kernel),
             ("linux/program.img", &self.program),
             ("linux/message.img", &self.message),
         ]
     }
+}
+
+fn entry(title: &str, sort_key: u32, options: &str) -> String {
+    format!(
+        "title {title}\n\
+         sort-key {sort_key}\n\
+         linux /linux/vmlinuz\n\
+         initrd /linux/program.img\n\
+         initrd /linux/message.img\n\
+         options {options}\n"
+    )
 }
 
 fn locate_kernel(

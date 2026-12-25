@@ -19,6 +19,7 @@ fn main() -> Result<()> {
     let loader = fs::read(uefi_image("loader")?)?;
     let linux = Linux::build()?;
     let mut disk = vec![(DEFAULT_BOOT_PATH, &loader[..])];
+    disk.push(("loader/loader.conf", b"timeout 5\n"));
     disk.extend(linux.files());
     // Lets tests stay clear of a machine that is running in the default directory.
     let directory = env::var_os("XTASK_RUN_DIR").map_or_else(
