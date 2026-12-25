@@ -5,6 +5,8 @@ use std::{
 
 use anyhow::{Result, bail, ensure};
 
+use crate::build::WORKSPACE_ROOT;
+
 const PACKAGED: [(&str, &str); 2] = [
     (
         "/usr/share/edk2/x64/OVMF_CODE.4m.fd",
@@ -27,12 +29,19 @@ impl Firmware {
         Self::locate_with(|name| env::var_os(name).map(PathBuf::from), Path::is_file)
     }
 
+    /// Relative overrides start at the workspace root, because `cargo test` and
+    /// `cargo xtask` run in different directories.
+    fn overridden(path: &Path) -> PathBuf {
+        Path::new(WORKSPACE_ROOT).join(path)
+    }
+
     fn locate_with(
         env: impl Fn(&str) -> Option<PathBuf>,
         exists: impl Fn(&Path) -> bool,
     ) -> Result<Self> {
         match (env("OVMF_CODE"), env("OVMF_VARS")) {
             (Some(code), Some(vars)) => {
+                let (code, vars) = (Self::overridden(&code), Self::overridden(&vars));
                 for path in [&code, &vars] {
                     ensure!(exists(path), "{} does not exist", path.display());
                 }
@@ -109,6 +118,15 @@ mod tests {
         let env = [("OVMF_CODE", "/fw/code"), ("OVMF_VARS", "/fw/vars")];
         let found = locate(&env, &[ARCH_CODE, ARCH_VARS, "/fw/code", "/fw/vars"]).unwrap();
         assert_eq!(found, firmware("/fw/code", "/fw/vars"));
+    }
+
+    #[test]
+    fn relative_overrides_start_at_the_workspace_root() {
+        let root = Path::new(WORKSPACE_ROOT);
+        let (code, vars) = (root.join("fw/code"), root.join("fw/vars"));
+        let (code, vars) = (code.to_str().unwrap(), vars.to_str().unwrap());
+        let env = [("OVMF_CODE", "fw/code"), ("OVMF_VARS", "fw/vars")];
+        assert_eq!(locate(&env, &[code, vars]).unwrap(), firmware(code, vars));
     }
 
     #[test]
