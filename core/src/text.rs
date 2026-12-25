@@ -5,7 +5,10 @@ use alloc::string::String;
 pub fn printable(text: &str) -> String {
     text.chars()
         .map(|character| {
-            if character.is_control() || character > '\u{ffff}' {
+            // The firmware uses U+FFF0 and U+FFF1 to switch the character width.
+            if character.is_control()
+                || matches!(character, '\u{fff0}' | '\u{fff1}' | '\u{10000}'..)
+            {
                 '?'
             } else {
                 character
@@ -25,6 +28,9 @@ mod tests {
 
     #[test]
     fn replaces_everything_else() {
-        assert_eq!(printable("a\u{1f600}b\x1b[2J\n\t\0"), "a?b?[2J???");
+        assert_eq!(
+            printable("a\u{1f600}b\x1b[2J\n\t\0\u{fff0}\u{fff1}"),
+            "a?b?[2J?????"
+        );
     }
 }
