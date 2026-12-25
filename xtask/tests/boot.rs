@@ -92,3 +92,20 @@ fn reports_an_invalid_path() {
         )
         .unwrap();
 }
+
+#[test]
+fn passes_all_initrds_as_one() {
+    let entry = b"linux /test/app.efi\ninitrd /test/b\ninitrd /test/a\n";
+    let files: [(&str, &[u8]); 3] = [(ENTRY, entry), ("test/a", b"second"), ("test/b", b"first")];
+    boot("initrds", &files)
+        .expect(r"initrd [first\x00\x00\x00second\x00\x00]", TIMEOUT)
+        .unwrap();
+}
+
+#[test]
+fn reports_a_missing_initrd() {
+    let entry = b"linux /test/app.efi\ninitrd /test/missing\n";
+    boot("no-initrd", &[(ENTRY, entry)])
+        .expect(r"error: could not read \test\missing", TIMEOUT)
+        .unwrap();
+}

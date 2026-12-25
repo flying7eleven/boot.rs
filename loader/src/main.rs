@@ -3,6 +3,7 @@
 
 extern crate alloc;
 
+mod initrd;
 mod linux;
 
 use uefi::{prelude::*, println};

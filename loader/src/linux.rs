@@ -1,7 +1,7 @@
 use alloc::{format, string::String, vec::Vec};
 
 use anyhow::{Context, Result};
-use boot_core::{entry::Entry, path};
+use boot_core::{entry::Entry, initrd::Initrd, path};
 use uefi::{
     CStr16, CString16,
     boot::{self, LoadImageSource},
@@ -17,6 +17,8 @@ use uefi::{
         loaded_image::LoadedImage,
     },
 };
+
+use crate::initrd::Registration;
 
 const ENTRY: &CStr16 = cstr16!(r"\loader\entries\linux.conf");
 
@@ -34,6 +36,11 @@ pub fn boot() -> Result<()> {
     let kernel = efi_path(&entry.linux)?;
     let options = CString16::try_from(entry.options.as_str())
         .context("the options contain unsupported characters")?;
+    let initrds = entry
+        .initrds
+        .iter()
+        .map(|initrd| read(&mut files, &efi_path(initrd)?))
+        .collect::<Result<Vec<_>>>()?;
     drop(files);
 
     let image = load(&kernel).with_context(|| format!("could not load {kernel}"))?;
@@ -43,6 +50,11 @@ pub fn boot() -> Result<()> {
         // SAFETY: `options` lives until the started image has returned.
         unsafe { image.set_load_options(options.as_ptr().cast(), size) };
     }
+    let _registration = if initrds.is_empty() {
+        None
+    } else {
+        Some(Registration::new(Initrd::new(initrds))?)
+    };
     boot::start_image(image).with_context(|| format!("{kernel} failed"))
 }
 
