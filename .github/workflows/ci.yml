@@ -52,3 +52,5 @@ jobs:
           cargo +nightly install cargo-fuzz --locked
       - run: mkdir -p fuzz/corpus/entry
       - run: cargo +nightly fuzz run entry fuzz/corpus/entry fuzz/seeds/entry -- -max_total_time=60
+      - run: cargo +nightly fuzz run config -- -max_total_time=60
+      - run: cargo +nightly fuzz run order -- -max_total_time=60
