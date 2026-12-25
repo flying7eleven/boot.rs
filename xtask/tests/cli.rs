@@ -5,7 +5,11 @@ use std::{
     time::Duration,
 };
 
-use xtask::{build::uefi_image, console::Console, firmware::Firmware};
+use xtask::{
+    build::{static_program, uefi_image},
+    console::Console,
+    firmware::Firmware,
+};
 
 const XTASK: &str = env!("CARGO_BIN_EXE_xtask");
 const TEMPORARY: &str = env!("CARGO_TARGET_TMPDIR");
@@ -13,6 +17,7 @@ const TEMPORARY: &str = env!("CARGO_TARGET_TMPDIR");
 fn assert_run_boots(name: &str, environment: &[(&str, &Path)]) {
     // Keeps the build out of the timeout below.
     uefi_image("loader").unwrap();
+    static_program("init").unwrap();
     let mut child = Command::new(XTASK)
         .arg("run")
         .env("XTASK_RUN_DIR", Path::new(TEMPORARY).join(name))
@@ -22,14 +27,14 @@ fn assert_run_boots(name: &str, environment: &[(&str, &Path)]) {
         .spawn()
         .unwrap();
     let mut console = Console::new(child.stdout.take().unwrap());
-    let result = console.expect("boot.rs ", Duration::from_mins(1));
+    let result = console.expect("init: message", Duration::from_mins(1));
     child.kill().unwrap();
     child.wait().unwrap();
     result.unwrap();
 }
 
 #[test]
-fn run_boots_the_loader_on_the_terminal() {
+fn run_boots_linux_on_the_terminal() {
     assert_run_boots("run", &[]);
     assert!(Path::new(TEMPORARY).join("run/esp").is_dir());
 }

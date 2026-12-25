@@ -7,6 +7,7 @@ use std::{
 use anyhow::{Context, Result, bail};
 use xtask::{
     build::{WORKSPACE_ROOT, uefi_image},
+    linux::Linux,
     machine::{self, DEFAULT_BOOT_PATH},
 };
 
@@ -16,11 +17,14 @@ fn main() -> Result<()> {
         bail!("usage: cargo xtask run");
     }
     let loader = fs::read(uefi_image("loader")?)?;
+    let linux = Linux::build()?;
+    let mut disk = vec![(DEFAULT_BOOT_PATH, &loader[..])];
+    disk.extend(linux.files());
     // Lets tests stay clear of a machine that is running in the default directory.
     let directory = env::var_os("XTASK_RUN_DIR").map_or_else(
         || Path::new(WORKSPACE_ROOT).join("target/run"),
         PathBuf::from,
     );
-    let error = machine::prepare(&directory, &[(DEFAULT_BOOT_PATH, &loader)])?.exec();
+    let error = machine::prepare(&directory, &disk)?.exec();
     Err(error).context("could not run QEMU")
 }
