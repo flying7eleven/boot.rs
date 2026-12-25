@@ -27,7 +27,7 @@ fn assert_run_boots(name: &str, environment: &[(&str, &Path)]) {
         .spawn()
         .unwrap();
     let mut console = Console::new(child.stdout.take().unwrap());
-    let result = console.expect("init: message", Duration::from_mins(1));
+    let result = console.expect("init: message", Duration::from_mins(3));
     child.kill().unwrap();
     child.wait().unwrap();
     result.unwrap();

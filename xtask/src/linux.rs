@@ -26,8 +26,12 @@ pub struct Linux {
 impl Linux {
     pub fn build() -> Result<Self> {
         let kernel = locate_kernel(|name| env::var_os(name).map(PathBuf::from), Path::is_file)?;
-        let kernel = fs::read(&kernel)
-            .with_context(|| format!("could not read the kernel {}", kernel.display()))?;
+        let kernel = fs::read(&kernel).with_context(|| {
+            format!(
+                "could not read the kernel {}, set LINUX_KERNEL to a readable copy",
+                kernel.display()
+            )
+        })?;
         let init = fs::read(static_program("init")?)?;
         Ok(Self {
             entry: format!(
