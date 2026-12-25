@@ -1,8 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["loader", "xtask"]
+members = ["core", "loader", "xtask"]
 # The loader only builds for the UEFI target, plain cargo commands build for the host.
-default-members = ["xtask"]
+default-members = ["core", "xtask"]
 
 [workspace.package]
 version = "0.1.0"
