@@ -38,10 +38,16 @@ impl Console {
     /// Waits until everything received so far contains `marker`.
     pub fn expect(&mut self, marker: &str, timeout: Duration) -> Result<()> {
         let deadline = Instant::now() + timeout;
+        let mut searched = 0;
         loop {
-            if self.text().contains(marker) {
+            if self.text[searched..]
+                .windows(marker.len())
+                .any(|window| window == marker.as_bytes())
+            {
                 return Ok(());
             }
+            // The marker may have started at the end of the searched text.
+            searched = self.text.len().saturating_sub(marker.len() - 1);
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
                 bail!("timed out waiting for {marker:?}, got:\n{}", self.text());
@@ -63,7 +69,7 @@ impl Console {
     fn append(&mut self, chunk: &[u8]) {
         for &byte in chunk {
             self.state = match (self.state, byte) {
-                (State::Text, ESCAPE) => State::Escape,
+                (_, ESCAPE) | (State::Escape, 0x20..=0x2f) => State::Escape,
                 (State::Text, _) => {
                     self.text.push(byte);
                     State::Text
@@ -140,6 +146,22 @@ mod tests {
         assert!(console.expect("hello", SHORT).is_err());
         writer.write_all(b"1mlo").unwrap();
         console.expect("hello", LONG).unwrap();
+    }
+
+    #[test]
+    fn ignores_escape_sequences_with_intermediate_bytes() {
+        console(b"hel\x1b(Blo").expect("hello", LONG).unwrap();
+    }
+
+    #[test]
+    fn an_escape_restarts_an_unfinished_sequence() {
+        console(b"\x1b[0\x1b[1m\x1b\x1b[1mhello!")
+            .expect("hello!", LONG)
+            .unwrap();
+        let error = console(b"\x1b[0\x1b[1mhello")
+            .expect("missing", LONG)
+            .unwrap_err();
+        assert!(error.to_string().ends_with("got:\nhello"), "{error}");
     }
 
     #[test]
