@@ -9,4 +9,5 @@ pub mod initrd;
 mod lines;
 pub mod menu;
 pub mod path;
+pub mod text;
 mod version;
