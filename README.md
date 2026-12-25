@@ -8,8 +8,9 @@ It reads its boot entries from `loader/entries/*.conf` on the partition it was s
 
 - `timeout`: seconds until the default entry boots, `menu-force` to wait for a choice, or `menu-disabled` to never show the menu. Without it, the default entry boots at once unless a key is pressed during startup.
 - `default`: a pattern such as `arch-*.conf` for the file name of the default entry. Without a match, the first entry is the default.
+- `editor`: `no` turns off editing the command line. It is on by default, which lets anyone at the keyboard start a root shell on an unencrypted system.
 
-In the menu, the arrow keys, Home and End select an entry and Enter boots it. `e` edits its kernel command line first. The change applies to that boot only. Anyone at the keyboard can use this to get root access to an unencrypted system, unless `timeout menu-disabled` turns the menu off.
+In the menu, the arrow keys, Home and End select an entry and Enter boots it. `e` edits its kernel command line first. The change applies to that boot only. On a serial console, the firmware may not understand the Home, End and Delete keys of your terminal and take them for Esc.
 
 When a boot fails, the menu opens and shows the error, unless it is disabled.
 
