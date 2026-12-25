@@ -46,7 +46,7 @@ impl Drop for Machine {
 }
 
 /// Prepares `directory` and returns the QEMU command that boots from it.
-fn command(directory: &Path, image: &Path) -> Result<Command> {
+pub fn command(directory: &Path, image: &Path) -> Result<Command> {
     let firmware = Firmware::locate()?;
     match fs::remove_dir_all(directory) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => {
