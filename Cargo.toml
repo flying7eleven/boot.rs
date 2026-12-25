@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["core", "init", "loader", "test-app", "xtask"]
+exclude = ["fuzz"]
 # Plain cargo commands target the host, on which the other packages do not run.
 default-members = ["core", "xtask"]
 
