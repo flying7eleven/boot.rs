@@ -5,8 +5,6 @@ use boot_core::{entry::Entry, initrd::Initrd, path};
 use uefi::{
     CStr16, CString16,
     boot::{self, LoadImageSource},
-    cstr16,
-    fs::{FileSystem, Path},
     prelude::*,
     proto::{
         BootPolicy,
@@ -18,29 +16,19 @@ use uefi::{
     },
 };
 
-use crate::initrd::Registration;
+use crate::{initrd::Registration, partition};
 
-const ENTRY: &CStr16 = cstr16!(r"\loader\entries\linux.conf");
-
-/// Starts the kernel of the boot entry. Only returns if that fails or the
+/// Starts the kernel of a boot entry. Only returns if that fails or the
 /// started program exits.
-pub fn boot() -> Result<()> {
-    let mut files = FileSystem::new(
-        boot::get_image_file_system(boot::image_handle())
-            .context("could not open the boot partition")?,
-    );
-    let text = String::from_utf8(read(&mut files, ENTRY)?)
-        .ok()
-        .with_context(|| format!("{ENTRY} is not valid UTF-8"))?;
-    let entry =
-        Entry::parse("linux.conf", &text).with_context(|| format!("could not use {ENTRY}"))?;
+pub fn boot(entry: &Entry) -> Result<()> {
+    let mut files = partition::open()?;
     let kernel = efi_path(&entry.linux)?;
     let options = CString16::try_from(entry.options.as_str())
         .context("the options contain unsupported characters")?;
     let initrds = entry
         .initrds
         .iter()
-        .map(|initrd| read(&mut files, &efi_path(initrd)?))
+        .map(|initrd| partition::read(&mut files, &efi_path(initrd)?))
         .collect::<Result<Vec<_>>>()?;
     drop(files);
 
@@ -58,12 +46,6 @@ pub fn boot() -> Result<()> {
             .set_load_options(options.as_ptr().cast(), options_size);
     }
     boot::start_image(image).with_context(|| format!("{kernel} failed"))
-}
-
-fn read(files: &mut FileSystem, path: &CStr16) -> Result<Vec<u8>> {
-    files
-        .read(Path::new(path))
-        .with_context(|| format!("could not read {path}"))
 }
 
 fn efi_path(path: &str) -> Result<CString16> {

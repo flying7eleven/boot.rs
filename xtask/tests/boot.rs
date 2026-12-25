@@ -1,23 +1,8 @@
-use std::{fs, path::Path, time::Duration};
+mod common;
 
-use xtask::{
-    build::uefi_image,
-    machine::{DEFAULT_BOOT_PATH, Machine},
-};
+use common::{TIMEOUT, boot};
 
-const TIMEOUT: Duration = Duration::from_mins(1);
 const ENTRY: &str = "loader/entries/linux.conf";
-const APP: &str = "test/app.efi";
-
-/// Boots the loader from a disk that also has the test app and `files`.
-fn boot(name: &str, files: &[(&str, &[u8])]) -> Machine {
-    let loader = fs::read(uefi_image("loader").unwrap()).unwrap();
-    let app = fs::read(uefi_image("test-app").unwrap()).unwrap();
-    let mut disk = vec![(DEFAULT_BOOT_PATH, &loader[..]), (APP, &app)];
-    disk.extend(files);
-    let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-    Machine::boot(&directory, &disk).unwrap()
-}
 
 #[test]
 fn greets_on_the_console() {
@@ -42,9 +27,9 @@ fn starts_without_options_and_initrd() {
 }
 
 #[test]
-fn reports_a_missing_entry() {
+fn reports_a_missing_entry_directory() {
     boot("no-entry", &[])
-        .expect(r"error: could not read \loader\entries\linux.conf", TIMEOUT)
+        .expect(r"error: could not read \loader\entries", TIMEOUT)
         .unwrap();
 }
 
@@ -132,5 +117,16 @@ fn reports_options_that_efi_cannot_represent() {
     let entry = "linux /test/app.efi\noptions \u{1f600}\n";
     boot("bad-options", &[(ENTRY, entry.as_bytes())])
         .expect("error: the options contain unsupported characters", TIMEOUT)
+        .unwrap();
+}
+
+#[test]
+fn reports_a_path_the_console_cannot_print() {
+    let entry = "linux /\u{1f600}\n";
+    boot("bad-character", &[(ENTRY, entry.as_bytes())])
+        .expect(
+            "error: /?: the path contains unsupported characters",
+            TIMEOUT,
+        )
         .unwrap();
 }

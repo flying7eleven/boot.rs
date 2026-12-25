@@ -3,19 +3,74 @@
 
 extern crate alloc;
 
+mod console;
+mod entries;
 mod initrd;
 mod linux;
+mod menu;
+mod partition;
 
-use uefi::{prelude::*, println};
+use alloc::{format, string::String, vec::Vec};
+
+use anyhow::{Error, Result, ensure};
+use boot_core::{config::Timeout, menu::labels};
+use uefi::prelude::*;
+
+use crate::console::print_line;
+
+const GREETING: &str = concat!("boot.rs ", env!("CARGO_PKG_VERSION"));
 
 #[entry]
 fn main() -> Status {
-    println!("boot.rs {}", env!("CARGO_PKG_VERSION"));
-    match linux::boot() {
+    print_line(GREETING);
+    match run() {
         Ok(()) => Status::SUCCESS,
         Err(error) => {
-            println!("error: {error:#}");
+            print_line(&describe(&error));
             Status::LOAD_ERROR
         }
     }
+}
+
+/// Boots entries until one takes over the machine. Only returns if the user
+/// cannot choose another one.
+fn run() -> Result<()> {
+    let mut files = partition::open()?;
+    let config = entries::config(&mut files);
+    let (entries, problems) = entries::find(&mut files)?;
+    drop(files);
+
+    let mut messages: Vec<String> = problems.iter().map(describe).collect();
+    for message in &messages {
+        print_line(message);
+    }
+    ensure!(
+        !entries.is_empty(),
+        "there are no boot entries in {}",
+        entries::DIRECTORY
+    );
+
+    let labels = labels(&entries);
+    let mut selected = config.default_entry(&entries);
+    let (mut show_menu, mut countdown) = match config.timeout {
+        Timeout::Disabled => return linux::boot(&entries[selected]),
+        Timeout::Hidden => (menu::is_requested()?, None),
+        Timeout::Seconds(seconds) => (true, Some(seconds)),
+        Timeout::Never => (true, None),
+    };
+    loop {
+        if show_menu {
+            selected = menu::choose(&labels, selected, countdown, &messages)?;
+        }
+        messages = [match linux::boot(&entries[selected]) {
+            Ok(()) => format!("{} exited", labels[selected]),
+            Err(error) => describe(&error),
+        }]
+        .into();
+        (show_menu, countdown) = (true, None);
+    }
+}
+
+fn describe(error: &Error) -> String {
+    format!("error: {error:#}")
 }
