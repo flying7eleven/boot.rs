@@ -18,11 +18,11 @@ use uefi::{
 
 use crate::{initrd::Registration, partition};
 
-/// Starts the kernel of a boot entry with the command line `options`. Only
-/// returns if that fails or the started program exits.
-pub fn boot(entry: &Entry, options: &str) -> Result<()> {
+/// Starts the program of a boot entry with the command line `options`. Only
+/// returns if that fails or the program exits.
+pub fn start(entry: &Entry, options: &str) -> Result<()> {
     let mut files = partition::open()?;
-    let kernel = efi_path(&entry.linux)?;
+    let program = efi_path(&entry.program)?;
     let options =
         CString16::try_from(options).context("the options contain unsupported characters")?;
     let initrds = entry
@@ -39,13 +39,16 @@ pub fn boot(entry: &Entry, options: &str) -> Result<()> {
         .transpose()?;
     let options_size = u32::try_from(options.num_bytes()).context("the options are too long")?;
 
-    let image = load(&kernel).with_context(|| format!("could not load {kernel}"))?;
-    // SAFETY: `options` lives until the started image has returned.
-    unsafe {
-        boot::open_protocol_exclusive::<LoadedImage>(image)?
-            .set_load_options(options.as_ptr().cast(), options_size);
+    let image = load(&program).with_context(|| format!("could not load {program}"))?;
+    // Programs may tell an empty command line from none.
+    if !options.is_empty() {
+        // SAFETY: `options` lives until the started image has returned.
+        unsafe {
+            boot::open_protocol_exclusive::<LoadedImage>(image)?
+                .set_load_options(options.as_ptr().cast(), options_size);
+        }
     }
-    boot::start_image(image).with_context(|| format!("{kernel} failed"))
+    boot::start_image(image).with_context(|| format!("{program} failed"))
 }
 
 fn efi_path(path: &str) -> Result<CString16> {

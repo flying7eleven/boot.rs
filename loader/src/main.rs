@@ -9,9 +9,10 @@ mod entries;
 mod events;
 mod initrd;
 mod keyboard;
-mod linux;
+
 mod menu;
 mod partition;
+mod program;
 
 use alloc::{format, string::String, vec::Vec};
 
@@ -58,7 +59,7 @@ fn run() -> Result<()> {
     let (mut show_menu, mut countdown) = match config.timeout {
         Timeout::Disabled => {
             let entry = &entries[selected];
-            return linux::boot(entry, &entry.options);
+            return program::start(entry, &entry.options);
         }
         Timeout::Hidden => (menu::is_requested(), None),
         Timeout::Seconds(seconds) => (true, Some(seconds)),
@@ -79,7 +80,7 @@ fn run() -> Result<()> {
         } else {
             (selected, entries[selected].options.clone())
         };
-        let result = match linux::boot(&entries[selected], &options) {
+        let result = match program::start(&entries[selected], &options) {
             Ok(()) => format!("{} exited", labels[selected]),
             Err(error) => describe(&error),
         };

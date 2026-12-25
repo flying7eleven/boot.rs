@@ -45,7 +45,7 @@ pub fn find(files: &mut FileSystem) -> Result<(Vec<Entry>, Vec<Error>)> {
             Ok(entry) => entries.push(entry),
             Err(error) => match error.downcast_ref() {
                 Some(ParseError::Unsupported | ParseError::OtherArchitecture) => {}
-                Some(ParseError::MissingLinux) | None => problems.push(error),
+                Some(ParseError::MissingProgram) | None => problems.push(error),
             },
         }
     }

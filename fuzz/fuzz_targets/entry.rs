@@ -7,7 +7,7 @@ fuzz_target!(|text: &str| {
     let Ok(entry) = Entry::parse("fuzz.conf", text) else {
         return;
     };
-    for value in entry.initrds.iter().chain([&entry.linux]) {
+    for value in entry.initrds.iter().chain([&entry.program]) {
         assert!(!value.is_empty());
         assert_eq!(value.trim(), value);
         assert!(!value.contains('\n'));

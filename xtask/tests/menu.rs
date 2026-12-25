@@ -120,10 +120,7 @@ fn reports_broken_entries_and_hides_unsupported_ones() {
     let files: [(&str, &[u8]); 5] = [
         ONE,
         ("loader/entries/no-kernel.conf", b"title Useless\n"),
-        (
-            "loader/entries/windows.conf",
-            b"title Windows\nefi /w.efi\n",
-        ),
+        ("loader/entries/image.conf", b"title Unified\nuki /w.efi\n"),
         ("loader/entries/notes.txt", b"title Notes\nlinux /x\n"),
         (CONFIG, b"timeout menu-force\n"),
     ];
@@ -133,10 +130,10 @@ fn reports_broken_entries_and_hides_unsupported_ones() {
         &[
             "> One",
             "Select",
-            r"error: could not use \loader\entries\no-kernel.conf: the entry has no linux key",
+            r"error: could not use \loader\entries\no-kernel.conf: the entry has neither a linux nor an efi key",
         ],
     );
-    for hidden in ["Windows", "Notes", "Useless"] {
+    for hidden in ["Unified", "Notes", "Useless"] {
         assert!(!machine.output().contains(hidden), "{hidden}");
     }
 }
@@ -191,4 +188,31 @@ fn a_failed_boot_does_not_hide_broken_entries() {
             r"error: could not use \loader\entries\no-kernel.conf",
         ],
     );
+}
+
+#[test]
+fn starts_efi_programs_and_returns_to_the_menu() {
+    let files: [(&str, &[u8]); 2] = [
+        (
+            "loader/entries/tool.conf",
+            b"title Tool\nefi /test/app.efi\noptions one\n",
+        ),
+        (CONFIG, b"timeout menu-force\n"),
+    ];
+    let mut machine = boot("menu-efi", &files);
+    for _ in 0..2 {
+        expect(&mut machine, &["> Tool", "Select"]);
+        machine.send(ENTER).unwrap();
+        expect(
+            &mut machine,
+            &["command line [one]", "> Tool", "Tool exited"],
+        );
+        machine.send(DOWN).unwrap();
+    }
+}
+
+#[test]
+fn passes_no_command_line_without_options() {
+    let files: [(&str, &[u8]); 1] = [("loader/entries/tool.conf", b"efi /test/app.efi\n")];
+    expect(&mut boot("menu-efi-bare", &files), &["no command line"]);
 }

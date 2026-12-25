@@ -2,10 +2,7 @@ use alloc::{format, string::String};
 
 use anyhow::Result;
 use boot_core::editor::{Edit, Editor};
-use uefi::{
-    proto::console::text::{Key, Output, ScanCode},
-    system,
-};
+use uefi::proto::console::text::{Key, ScanCode};
 
 use crate::{
     GREETING,
@@ -27,18 +24,16 @@ pub fn edit(label: &str, options: &str) -> Result<Option<String>> {
     let mut editor = Editor::new(options);
     let width = console::width();
 
-    control(Output::clear);
+    console::clear();
     print_line(GREETING);
     print_line("");
     let title = format!("Edit the command line of {label} for this boot.");
     // A title that wraps would move the text below it.
     print_line(&title.chars().take(width).collect::<String>());
     print_line("Boot with Enter, go back with Esc.");
-    let cursor_was_visible = system::with_stdout(|output| output.cursor_visible());
     control(|output| output.enable_cursor(true));
-    let accepted = run(&mut editor, width);
-    control(|output| output.enable_cursor(cursor_was_visible));
-    Ok(accepted?.then(|| editor.text()))
+    let accepted = run(&mut editor, width)?;
+    Ok(accepted.then(|| editor.text()))
 }
 
 /// Returns whether to accept the text.

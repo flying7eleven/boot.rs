@@ -23,7 +23,7 @@ fn passes_the_command_line() {
 fn starts_without_options_and_initrd() {
     expect(
         &mut boot("bare", &[(ENTRY, b"linux test/app.efi\n")]),
-        &["command line []", "initrd NOT_FOUND"],
+        &["no command line", "initrd NOT_FOUND"],
     );
 }
 
@@ -37,7 +37,7 @@ fn reports_a_missing_entry_directory() {
 #[test]
 fn reports_an_entry_without_a_kernel() {
     boot("no-linux-key", &[(ENTRY, b"title Nothing\n")])
-        .expect("the entry has no linux key", TIMEOUT)
+        .expect("the entry has neither a linux nor an efi key", TIMEOUT)
         .unwrap();
 }
 

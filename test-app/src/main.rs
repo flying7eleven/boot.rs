@@ -16,7 +16,7 @@ use uefi::{
             DevicePath,
             build::{DevicePathBuilder, media::Vendor},
         },
-        loaded_image::LoadedImage,
+        loaded_image::{LoadOptionsError, LoadedImage},
         media::load_file::LoadFile2,
     },
 };
@@ -26,8 +26,17 @@ const LINUX_INITRD: Guid = guid!("5568e427-68fc-4f3d-ac74-ca555231cc68");
 #[entry]
 fn main() -> Status {
     let image = boot::open_protocol_exclusive::<LoadedImage>(boot::image_handle()).unwrap();
-    let options = image.load_options_as_cstr16().unwrap();
-    println!("test-app: command line [{options}]");
+    let options = match image.load_options_as_cstr16() {
+        Err(LoadOptionsError::NotSet) => {
+            println!("test-app: no command line");
+            cstr16!("")
+        }
+        options => {
+            let options = options.unwrap();
+            println!("test-app: command line [{options}]");
+            options
+        }
+    };
 
     let mut buffer = Vec::new();
     let path = DevicePathBuilder::with_vec(&mut buffer)

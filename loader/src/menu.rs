@@ -8,12 +8,12 @@ use boot_core::{
 };
 use uefi::{
     boot::{self, TimerTrigger},
-    proto::console::text::{self, Color, Output, ScanCode},
+    proto::console::text::{self, ScanCode},
 };
 
 use crate::{
     GREETING,
-    console::{self, control, print, print_line},
+    console::{self, control, print, print_line, set_inverted},
     editor, events, keyboard,
 };
 
@@ -98,7 +98,7 @@ pub fn choose(
     let [timer, _] = events;
     boot::close_event(timer)?;
 
-    control(Output::clear);
+    console::clear();
     let _ = boot::set_watchdog_timer(WATCHDOG_TIMEOUT, WATCHDOG_CODE, None);
     Ok((menu.selected(), options))
 }
@@ -130,7 +130,7 @@ impl<'a> View<'a> {
     }
 
     fn draw(&self, menu: &Menu) {
-        control(Output::clear);
+        console::clear();
         print_line(GREETING);
         print_line("");
         for index in menu.visible(self.entry_rows) {
@@ -175,15 +175,6 @@ fn wrap(text: &str, width: usize) -> Vec<String> {
         .chunks(width)
         .map(|line| line.iter().collect())
         .collect()
-}
-
-fn set_inverted(inverted: bool) {
-    let (foreground, background) = if inverted {
-        (Color::Black, Color::LightGray)
-    } else {
-        (Color::LightGray, Color::Black)
-    };
-    control(|output| output.set_color(foreground, background));
 }
 
 fn read_key() -> Option<Key> {

@@ -2,7 +2,11 @@
 //! characters the console cannot print, which may come from any boot entry.
 
 use boot_core::text::printable;
-use uefi::{CStr16, CString16, cstr16, proto::console::text::Output, system};
+use uefi::{
+    CStr16, CString16, cstr16,
+    proto::console::text::{Color, Output},
+    system,
+};
 
 pub fn print(text: &str) {
     if let Ok(text) = CString16::try_from(printable(text).as_str()) {
@@ -37,4 +41,21 @@ pub fn size() -> (usize, usize) {
 /// How much of a row can be used. Filling the last column would start a new row.
 pub fn width() -> usize {
     size().0.saturating_sub(1).max(1)
+}
+
+/// Clears the screen, also of the colors and cursor a started program may have
+/// left.
+pub fn clear() {
+    set_inverted(false);
+    control(|output| output.enable_cursor(false));
+    control(Output::clear);
+}
+
+pub fn set_inverted(inverted: bool) {
+    let (foreground, background) = if inverted {
+        (Color::Black, Color::LightGray)
+    } else {
+        (Color::LightGray, Color::Black)
+    };
+    control(|output| output.set_color(foreground, background));
 }

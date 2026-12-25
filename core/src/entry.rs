@@ -14,7 +14,8 @@ pub struct Entry {
     pub version: Option<String>,
     pub machine_id: Option<String>,
     pub sort_key: Option<String>,
-    pub linux: String,
+    /// The path of the Linux kernel or other EFI program to start.
+    pub program: String,
     pub initrds: Vec<String>,
     pub options: String,
 }
@@ -22,7 +23,7 @@ pub struct Entry {
 #[derive(Debug, PartialEq, Eq)]
 pub enum ParseError {
     /// The entry names nothing to start.
-    MissingLinux,
+    MissingProgram,
     /// The entry is valid, but starts something this loader does not support.
     Unsupported,
     /// The entry is valid, but for another kind of machine.
@@ -32,8 +33,8 @@ pub enum ParseError {
 impl fmt::Display for ParseError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::MissingLinux => "the entry has no linux key",
-            Self::Unsupported => "the entry starts no Linux kernel",
+            Self::MissingProgram => "the entry has neither a linux nor an efi key",
+            Self::Unsupported => "the entry starts a unified kernel image",
             Self::OtherArchitecture => "the entry is for another architecture",
         })
     }
@@ -47,6 +48,7 @@ impl Entry {
             id: id.into(),
             ..Self::default()
         };
+        let (mut linux, mut efi) = (None, None);
         let mut unsupported = false;
         for (key, value) in lines::pairs(text) {
             match key {
@@ -54,7 +56,8 @@ impl Entry {
                 "version" => entry.version = Some(value.into()),
                 "machine-id" => entry.machine_id = Some(value.into()),
                 "sort-key" => entry.sort_key = Some(value.into()),
-                "linux" => entry.linux = value.into(),
+                "linux" => linux = Some(value),
+                "efi" => efi = Some(value),
                 "initrd" => entry.initrds.push(value.into()),
                 "options" => {
                     if !entry.options.is_empty() {
@@ -62,17 +65,20 @@ impl Entry {
                     }
                     entry.options.push_str(value);
                 }
-                "efi" | "uki" | "uki-url" => unsupported = true,
+                "uki" | "uki-url" => unsupported = true,
                 "architecture" if !value.eq_ignore_ascii_case("x64") => {
                     return Err(ParseError::OtherArchitecture);
                 }
                 _ => {}
             }
         }
-        match (entry.linux.is_empty(), unsupported) {
-            (false, _) => Ok(entry),
-            (true, true) => Err(ParseError::Unsupported),
-            (true, false) => Err(ParseError::MissingLinux),
+        match linux.or(efi) {
+            Some(program) => {
+                entry.program = program.into();
+                Ok(entry)
+            }
+            None if unsupported => Err(ParseError::Unsupported),
+            None => Err(ParseError::MissingProgram),
         }
     }
 
@@ -120,10 +126,10 @@ mod tests {
 
     const ID: &str = "test.conf";
 
-    fn entry(linux: &str, initrds: &[&str], options: &str) -> Entry {
+    fn entry(program: &str, initrds: &[&str], options: &str) -> Entry {
         Entry {
             id: ID.into(),
-            linux: linux.into(),
+            program: program.into(),
             initrds: initrds.iter().copied().map(String::from).collect(),
             options: options.into(),
             ..Entry::default()
@@ -131,8 +137,27 @@ mod tests {
     }
 
     #[test]
+    fn starts_any_efi_program() {
+        assert_eq!(
+            Entry::parse(ID, "efi /shell.efi\noptions -nostartup"),
+            Ok(entry("/shell.efi", &[], "-nostartup"))
+        );
+    }
+
+    #[test]
+    fn prefers_linux_over_other_programs() {
+        for (text, program) in [
+            ("linux /l\nefi /e\nuki /u", "/l"),
+            ("uki /u\nefi /e\nlinux /l", "/l"),
+            ("efi /e\nuki /u", "/e"),
+        ] {
+            assert_eq!(Entry::parse(ID, text), Ok(entry(program, &[], "")));
+        }
+    }
+
+    #[test]
     fn hides_what_it_cannot_start() {
-        for key in ["efi", "uki", "uki-url"] {
+        for key in ["uki", "uki-url"] {
             let text = [key, " /x"].concat();
             assert_eq!(Entry::parse(ID, &text), Err(ParseError::Unsupported));
         }
@@ -258,11 +283,17 @@ extra        /6a98/3.8.0-2.fc19.x86_64/somedata.cred
     }
 
     #[test]
-    fn an_entry_needs_a_linux_key() {
-        for text in ["", "title Fedora\ninitrd /i\n", "linux\n", "LINUX /l"] {
+    fn an_entry_needs_a_program() {
+        for text in [
+            "",
+            "title Fedora\ninitrd /i\n",
+            "linux\n",
+            "efi",
+            "LINUX /l",
+        ] {
             assert_eq!(
                 Entry::parse(ID, text),
-                Err(ParseError::MissingLinux),
+                Err(ParseError::MissingProgram),
                 "{text}"
             );
         }
