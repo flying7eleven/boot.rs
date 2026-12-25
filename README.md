@@ -9,7 +9,7 @@ title UEFI shell
 efi /EFI/tools/shellx64.efi
 ```
 
-The program must be on the same partition. When it exits, the menu opens. Entries for other architectures or unified kernel images are hidden, broken ones are reported in the menu.
+The program must be on the same partition. When it exits, the menu opens, unless it is disabled. Entries for other architectures or unified kernel images are hidden, broken ones are reported in the menu.
 
 `loader/loader.conf` takes these settings of [systemd-boot](https://www.freedesktop.org/software/systemd/man/latest/loader.conf.html):
 
