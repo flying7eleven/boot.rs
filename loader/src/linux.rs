@@ -43,18 +43,19 @@ pub fn boot() -> Result<()> {
         .collect::<Result<Vec<_>>>()?;
     drop(files);
 
+    // The kernel refuses to boot with an initrd of size zero.
+    let initrd = Initrd::new(initrds);
+    let _registration = (initrd.size() > 0)
+        .then(|| Registration::new(initrd))
+        .transpose()?;
+    let options_size = u32::try_from(options.num_bytes()).context("the options are too long")?;
+
     let image = load(&kernel).with_context(|| format!("could not load {kernel}"))?;
-    {
-        let mut image = boot::open_protocol_exclusive::<LoadedImage>(image)?;
-        let size = u32::try_from(options.num_bytes()).context("the options are too long")?;
-        // SAFETY: `options` lives until the started image has returned.
-        unsafe { image.set_load_options(options.as_ptr().cast(), size) };
+    // SAFETY: `options` lives until the started image has returned.
+    unsafe {
+        boot::open_protocol_exclusive::<LoadedImage>(image)?
+            .set_load_options(options.as_ptr().cast(), options_size);
     }
-    let _registration = if initrds.is_empty() {
-        None
-    } else {
-        Some(Registration::new(Initrd::new(initrds))?)
-    };
     boot::start_image(image).with_context(|| format!("{kernel} failed"))
 }
 

@@ -8,7 +8,7 @@ extern crate alloc;
 use alloc::vec::Vec;
 
 use uefi::{
-    Guid, boot, guid,
+    Guid, boot, cstr16, guid,
     prelude::*,
     println,
     proto::{
@@ -26,10 +26,8 @@ const LINUX_INITRD: Guid = guid!("5568e427-68fc-4f3d-ac74-ca555231cc68");
 #[entry]
 fn main() -> Status {
     let image = boot::open_protocol_exclusive::<LoadedImage>(boot::image_handle()).unwrap();
-    match image.load_options_as_cstr16() {
-        Ok(options) => println!("test-app: command line [{options}]"),
-        Err(error) => println!("test-app: command line {error:?}"),
-    }
+    let options = image.load_options_as_cstr16().unwrap();
+    println!("test-app: command line [{options}]");
 
     let mut buffer = Vec::new();
     let path = DevicePathBuilder::with_vec(&mut buffer)
@@ -44,8 +42,11 @@ fn main() -> Status {
         Ok(initrd) => println!("test-app: initrd [{}]", initrd.escape_ascii()),
         Err(error) => println!("test-app: initrd {}", error.status()),
     }
-    println!("test-app: done");
-    Status::SUCCESS
+    if options == cstr16!("fail") {
+        Status::ABORTED
+    } else {
+        Status::SUCCESS
+    }
 }
 
 fn load(mut path: &DevicePath) -> uefi::Result<alloc::boxed::Box<[u8]>> {

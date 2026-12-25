@@ -109,3 +109,28 @@ fn reports_a_missing_initrd() {
         .expect(r"error: could not read \test\missing", TIMEOUT)
         .unwrap();
 }
+
+#[test]
+fn reports_a_program_that_fails_after_using_its_initrd() {
+    let entry = b"linux /test/app.efi\ninitrd /test/a\noptions fail\n";
+    let mut machine = boot("failing", &[(ENTRY, entry), ("test/a", b"data")]);
+    machine
+        .expect(r"error: \test\app.efi failed: UEFI Error ABORTED", TIMEOUT)
+        .unwrap();
+}
+
+#[test]
+fn offers_no_initrd_when_all_files_are_empty() {
+    let entry = b"linux /test/app.efi\ninitrd /test/empty\ninitrd /test/empty\n";
+    boot("empty-initrd", &[(ENTRY, entry), ("test/empty", b"")])
+        .expect("initrd NOT_FOUND", TIMEOUT)
+        .unwrap();
+}
+
+#[test]
+fn reports_options_that_efi_cannot_represent() {
+    let entry = "linux /test/app.efi\noptions \u{1f600}\n";
+    boot("bad-options", &[(ENTRY, entry.as_bytes())])
+        .expect("error: the options contain unsupported characters", TIMEOUT)
+        .unwrap();
+}
