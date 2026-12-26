@@ -14,10 +14,15 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - name: Install QEMU and OVMF
+      - name: Install QEMU, OVMF and swtpm
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends qemu-system-x86 ovmf
+          sudo apt-get install --yes --no-install-recommends qemu-system-x86 ovmf swtpm
+      # Ubuntu's profile accepts connections from the QEMU of libvirt only.
+      - name: Allow swtpm to talk to QEMU
+        run: |
+          echo 'unix (send, receive) type=stream addr=none,' | sudo tee -a /etc/apparmor.d/local/usr.bin.swtpm
+          sudo apparmor_parser --replace /etc/apparmor.d/usr.bin.swtpm
       # Only unpacked: installing it would touch the boot setup of the runner,
       # and installed kernels are readable by root only.
       - name: Download a kernel to boot

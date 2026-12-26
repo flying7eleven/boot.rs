@@ -9,7 +9,11 @@ use std::{
 
 use anyhow::{Context, Result};
 
-use crate::{console::Console, firmware::Firmware};
+use crate::{
+    console::Console,
+    firmware::Firmware,
+    tpm::{self, Tpm},
+};
 
 /// Where firmware looks for a boot program on a disk it has no boot option for.
 pub const DEFAULT_BOOT_PATH: &str = "EFI/BOOT/BOOTX64.EFI";
@@ -20,13 +24,25 @@ const QEMU: &str = "qemu-system-x86_64";
 pub struct Machine {
     child: Child,
     console: Console,
+    _tpm: Option<Tpm>,
 }
 
 impl Machine {
     /// Boots from a disk with `files`. `directory` is replaced and holds the
     /// files of the machine.
     pub fn boot(directory: &Path, files: &[(&str, &[u8])]) -> Result<Self> {
-        let mut child = prepare(directory, files)?
+        Self::run(prepare(directory, files)?, None)
+    }
+
+    /// Like `boot`, on a machine that has a new TPM.
+    pub fn boot_with_tpm(directory: &Path, files: &[(&str, &[u8])]) -> Result<Self> {
+        let mut command = prepare(directory, files)?;
+        command.args(tpm::QEMU_ARGUMENTS);
+        Self::run(command, Some(Tpm::start(directory)?))
+    }
+
+    fn run(mut command: Command, tpm: Option<Tpm>) -> Result<Self> {
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -35,6 +51,7 @@ impl Machine {
         Ok(Self {
             child,
             console: Console::new(output),
+            _tpm: tpm,
         })
     }
 
@@ -89,7 +106,10 @@ pub fn prepare(directory: &Path, files: &[(&str, &[u8])]) -> Result<Command> {
     command
         .current_dir(directory)
         .args(["-nodefaults", "-no-reboot", "-display", "none"])
-        .args(["-machine", "q35", "-accel", "kvm", "-accel", "tcg"])
+        // With the interrupt controller of KVM, the firmware sometimes hangs
+        // when the machine has a TPM.
+        .args(["-machine", "q35"])
+        .args(["-accel", "kvm,kernel-irqchip=split", "-accel", "tcg"])
         .args(["-m", "512M"])
         .args(["-serial", "mon:stdio"])
         .args(["-drive", "if=pflash,format=raw,readonly=on,file=code.fd"])

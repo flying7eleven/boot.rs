@@ -65,7 +65,7 @@ Work stops for review after each milestone.
 ## Risks and unknowns
 
 - Arch (local) and Ubuntu (CI) ship different QEMU and firmware versions, in different paths. A test can pass in one and fail in the other
-- Both OVMF packages are built with TPM 2.0 support, but it has not been exercised with `swtpm` yet. Milestone 6 depends on it
+- With KVM's own interrupt controller, OVMF sometimes hangs on machines with a TPM. The tests use QEMU's split one instead; the fault behind it is unknown
 - Without KVM the tests run under slow emulation, which matters most for the Linux test
 - Providing `LoadFile2` means firmware calls back into our unsafe code, and the provider must outlive the kernel's use of it
 - OVMF is well-behaved. Passing in QEMU does not prove real firmware works
