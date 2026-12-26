@@ -9,11 +9,7 @@ use std::{
 
 use anyhow::{Context, Result};
 
-use crate::{
-    console::Console,
-    firmware::Firmware,
-    tpm::{self, Tpm},
-};
+use crate::{console::Console, firmware::Firmware, tpm::Tpm};
 
 /// Where firmware looks for a boot program on a disk it has no boot option for.
 pub const DEFAULT_BOOT_PATH: &str = "EFI/BOOT/BOOTX64.EFI";
@@ -37,7 +33,7 @@ impl Machine {
     /// Like `boot`, on a machine that has a new TPM.
     pub fn boot_with_tpm(directory: &Path, files: &[(&str, &[u8])]) -> Result<Self> {
         let mut command = prepare(directory, files)?;
-        command.args(tpm::QEMU_ARGUMENTS);
+        Tpm::connect(&mut command);
         Self::run(command, Some(Tpm::start(directory)?))
     }
 
