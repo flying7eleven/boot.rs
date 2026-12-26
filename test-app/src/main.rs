@@ -5,6 +5,9 @@
 
 extern crate alloc;
 
+mod fault;
+mod tpm;
+
 use alloc::vec::Vec;
 
 use uefi::{
@@ -37,6 +40,9 @@ fn main() -> Status {
             options
         }
     };
+    if options == cstr16!("break-tpm") {
+        return fault::start_loader();
+    }
 
     let mut buffer = Vec::new();
     let path = DevicePathBuilder::with_vec(&mut buffer)
@@ -51,6 +57,7 @@ fn main() -> Status {
         Ok(initrd) => println!("test-app: initrd [{}]", initrd.escape_ascii()),
         Err(error) => println!("test-app: initrd {}", error.status()),
     }
+    tpm::print();
     if options == cstr16!("fail") {
         Status::ABORTED
     } else {

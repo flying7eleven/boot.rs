@@ -14,18 +14,21 @@ use uefi::{
     fs::{FileSystem, Path, PathBuf},
 };
 
-use crate::partition;
+use crate::{measurement, partition};
 
 pub const DIRECTORY: &CStr16 = cstr16!(r"\loader\entries");
 const CONFIG: &CStr16 = cstr16!(r"\loader\loader.conf");
 
+/// Returns the configuration, and whether recording it in the TPM worked.
+///
 /// Falls back to the defaults, so that a missing or damaged file does not keep
 /// the machine from booting.
-pub fn config(files: &mut FileSystem) -> Config {
-    files
-        .read(Path::new(CONFIG))
-        .map(|text| Config::parse(&String::from_utf8_lossy(&text)))
-        .unwrap_or_default()
+pub fn config(files: &mut FileSystem) -> (Config, Result<()>) {
+    let Ok(content) = files.read(Path::new(CONFIG)) else {
+        return (Config::default(), Ok(()));
+    };
+    let recorded = measurement::record_config(&content);
+    (Config::parse(&String::from_utf8_lossy(&content)), recorded)
 }
 
 /// Returns the sorted entries, and what is wrong with the broken ones.

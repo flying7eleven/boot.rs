@@ -16,7 +16,7 @@ use uefi::{
     },
 };
 
-use crate::{initrd::Registration, partition};
+use crate::{console::print_line, describe_warning, initrd::Registration, measurement, partition};
 
 /// Starts the program of a boot entry with the command line `options`. Only
 /// returns if that fails or the program exits.
@@ -46,6 +46,9 @@ pub fn start(entry: &Entry, options: &str) -> Result<()> {
         unsafe {
             boot::open_protocol_exclusive::<LoadedImage>(image)?
                 .set_load_options(options.as_ptr().cast(), options_size);
+        }
+        if let Err(error) = measurement::record_command_line(&options) {
+            print_line(&describe_warning(&error));
         }
     }
     boot::start_image(image).with_context(|| format!("{program} failed"))

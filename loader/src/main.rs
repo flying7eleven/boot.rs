@@ -9,6 +9,7 @@ mod entries;
 mod events;
 mod initrd;
 mod keyboard;
+mod measurement;
 mod menu;
 mod partition;
 mod program;
@@ -39,11 +40,16 @@ fn main() -> Status {
 /// cannot choose another one.
 fn run() -> Result<()> {
     let mut files = partition::open()?;
-    let config = entries::config(&mut files);
+    let (config, recorded) = entries::config(&mut files);
     let (entries, problems) = entries::find(&mut files)?;
     drop(files);
 
-    let problems: Vec<String> = problems.iter().map(describe).collect();
+    let problems: Vec<String> = recorded
+        .err()
+        .iter()
+        .map(describe_warning)
+        .chain(problems.iter().map(describe))
+        .collect();
     for problem in &problems {
         print_line(problem);
     }
@@ -90,4 +96,9 @@ fn run() -> Result<()> {
 
 fn describe(error: &Error) -> String {
     format!("error: {error:#}")
+}
+
+/// Describes an error that does not keep an entry from booting.
+fn describe_warning(error: &Error) -> String {
+    format!("warning: {error:#}")
 }

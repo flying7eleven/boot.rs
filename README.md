@@ -21,12 +21,14 @@ In the menu, the arrow keys, Home and End select an entry and Enter boots it. `e
 
 When a boot fails, the menu opens and shows the error, unless it is disabled.
 
+On machines with a TPM 2.0, boot.rs records what decides about the boot, with the same events as systemd-boot: `loader.conf` in PCR 5 and the command line, as edited, in PCR 12. If that fails, it shows a warning and boots anyway.
+
 ## Development
 
-You need [rustup](https://rustup.rs), a C compiler for linking, QEMU, the OVMF firmware and a Linux kernel for the tests to boot:
+You need [rustup](https://rustup.rs), a C compiler for linking, QEMU, the OVMF firmware, the TPM emulator swtpm and a Linux kernel for the tests to boot:
 
-- Arch: `pacman -S gcc qemu-system-x86 edk2-ovmf`. The installed `linux` package provides the kernel.
-- Ubuntu: `apt install gcc qemu-system-x86 ovmf`. Installed kernels are readable by root only, so copy `/boot/vmlinuz` to a readable file and point `LINUX_KERNEL` to it.
+- Arch: `pacman -S gcc qemu-system-x86 edk2-ovmf swtpm`. The installed `linux` package provides the kernel.
+- Ubuntu: `apt install gcc qemu-system-x86 ovmf swtpm`. Installed kernels are readable by root only, so copy `/boot/vmlinuz` to a readable file and point `LINUX_KERNEL` to it. AppArmor may keep swtpm from talking to QEMU, [ci.yml](.github/workflows/ci.yml) has the missing rule.
 
 `LINUX_KERNEL` selects another kernel image. `OVMF_CODE` and `OVMF_VARS`, set together, select another firmware. Relative paths start at the repository root.
 
