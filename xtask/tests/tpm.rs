@@ -4,11 +4,18 @@ use common::{boot, boot_with_tpm, expect};
 use sha2::{Digest, Sha256};
 use xtask::machine::Machine;
 
+const UP: &str = "\x1b[A";
 const DOWN: &str = "\x1b[B";
 const ENTER: &str = "\r";
+const BACKSPACE: &str = "\x08";
 const APP: (&str, &[u8]) = (
     "loader/entries/app.conf",
     b"title App\nlinux /test/app.efi\noptions root=/dev/sda1\n",
+);
+/// Starts the loader again, on a TPM that rejects its records.
+const BREAKER: (&str, &[u8]) = (
+    "loader/entries/breaker.conf",
+    b"title Breaker\nsort-key 0\nefi /test/app.efi\noptions break-tpm\n",
 );
 const CONFIG: &str = "loader/loader.conf";
 
@@ -87,8 +94,9 @@ fn bytes(hex: &str) -> Vec<u8> {
     hex.trim()
         .as_bytes()
         .chunks(2)
-        .map(|digits| u8::from_str_radix(str::from_utf8(digits).unwrap(), 16).unwrap())
-        .collect()
+        .map(|digits| u8::from_str_radix(str::from_utf8(digits).unwrap(), 16))
+        .collect::<Result<_, _>>()
+        .unwrap_or_else(|_| panic!("the test app printed no hex value but: {hex}"))
 }
 
 fn sha256(data: &[u8]) -> Vec<u8> {
@@ -140,6 +148,24 @@ fn records_the_edited_command_line() {
 }
 
 #[test]
+fn records_no_emptied_command_line() {
+    let entry = (
+        "loader/entries/app.conf",
+        &b"title App\nefi /test/app.efi\noptions ab\n"[..],
+    );
+    let files = [entry, (CONFIG, b"timeout menu-force\n")];
+    let mut machine = boot_with_tpm("tpm-emptied", &files);
+    expect(&mut machine, &["> App", "Select"]);
+    machine.send("e").unwrap();
+    expect(&mut machine, &["Edit the command line"]);
+    machine.send(&BACKSPACE.repeat(2)).unwrap();
+    machine.send(ENTER).unwrap();
+    expect(&mut machine, &["no command line"]);
+    let recorded = Recorded::read(&mut machine);
+    assert_eq!(recorded.command_line_pcr, [0; 32]);
+}
+
+#[test]
 fn records_the_configuration() {
     let config = b"# comment\r\ntimeout 0\n\xff";
     let mut machine = boot_with_tpm("tpm-config", &[APP, (CONFIG, config)]);
@@ -166,12 +192,26 @@ fn records_nothing_that_is_missing() {
 }
 
 #[test]
-fn boots_with_a_warning_when_recording_fails() {
-    let breaker = (
-        "loader/entries/breaker.conf",
-        &b"title Breaker\nsort-key 0\nefi /test/app.efi\noptions break-tpm\n"[..],
+fn boots_the_default_entry_when_recording_fails() {
+    let files = [APP, BREAKER, (CONFIG, b"timeout 5\ndefault app.conf\n")];
+    let mut machine = boot_with_tpm("tpm-broken-default", &files);
+    expect(&mut machine, &["> App", "Booting in"]);
+    machine.send(UP).unwrap();
+    expect(&mut machine, &["> Breaker"]);
+    machine.send(ENTER).unwrap();
+    expect(
+        &mut machine,
+        &[
+            "break-tpm",
+            "warning: could not record loader.conf in the TPM",
+            "test-app: command line [root=/dev/sda1]",
+        ],
     );
-    let files = [APP, breaker, (CONFIG, b"timeout menu-force\n")];
+}
+
+#[test]
+fn boots_with_a_warning_when_recording_fails() {
+    let files = [APP, BREAKER, (CONFIG, &b"timeout menu-force\n"[..])];
     let mut machine = boot_with_tpm("tpm-broken", &files);
     expect(&mut machine, &["> Breaker", "Select"]);
     assert!(!machine.output().contains("warning"));
@@ -193,6 +233,9 @@ fn boots_with_a_warning_when_recording_fails() {
         &[
             "warning: could not record the command line in the TPM",
             "test-app: command line [root=/dev/sda1]",
+            "App exited",
+            "warning: could not record the command line in the TPM",
+            "warning: could not record loader.conf in the TPM",
         ],
     );
 }

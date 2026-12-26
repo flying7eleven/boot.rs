@@ -64,7 +64,7 @@ fn run() -> Result<()> {
     let (mut show_menu, mut countdown) = match config.timeout {
         Timeout::Disabled => {
             let entry = &entries[selected];
-            return program::start(entry, &entry.options);
+            return program::start(entry, &entry.options, &mut Vec::new());
         }
         Timeout::Hidden => (menu::is_requested(), None),
         Timeout::Seconds(seconds) => (true, Some(seconds)),
@@ -85,11 +85,12 @@ fn run() -> Result<()> {
         } else {
             (selected, entries[selected].options.clone())
         };
-        let result = match program::start(&entries[selected], &options) {
+        let mut warnings = Vec::new();
+        let result = match program::start(&entries[selected], &options, &mut warnings) {
             Ok(()) => format!("{} exited", labels[selected]),
             Err(error) => describe(&error),
         };
-        messages = [&[result], &problems[..]].concat();
+        messages = [&[result], &warnings[..], &problems[..]].concat();
         (show_menu, countdown) = (true, None);
     }
 }

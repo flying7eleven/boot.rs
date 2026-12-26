@@ -21,7 +21,7 @@ In the menu, the arrow keys, Home and End select an entry and Enter boots it. `e
 
 When a boot fails, the menu opens and shows the error, unless it is disabled.
 
-On machines with a TPM 2.0, boot.rs records what decides about the boot, with the same events as systemd-boot: `loader.conf` in PCR 5 and the command line, as edited, in PCR 12. If that fails, it shows a warning and boots anyway.
+On machines with a TPM 2.0, boot.rs records what decides about the boot, with the same events as systemd-boot: `loader.conf` in PCR 5 and the command line, as edited, in PCR 12. An empty command line is neither passed on nor recorded. If recording fails, it shows a warning and boots anyway.
 
 ## Development
 

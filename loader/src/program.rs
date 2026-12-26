@@ -19,8 +19,9 @@ use uefi::{
 use crate::{console::print_line, describe_warning, initrd::Registration, measurement, partition};
 
 /// Starts the program of a boot entry with the command line `options`. Only
-/// returns if that fails or the program exits.
-pub fn start(entry: &Entry, options: &str) -> Result<()> {
+/// returns if that fails or the program exits. Prints warnings, and adds them to
+/// `warnings` because the program may clear the screen.
+pub fn start(entry: &Entry, options: &str, warnings: &mut Vec<String>) -> Result<()> {
     let mut files = partition::open()?;
     let program = efi_path(&entry.program)?;
     let options =
@@ -48,7 +49,9 @@ pub fn start(entry: &Entry, options: &str) -> Result<()> {
                 .set_load_options(options.as_ptr().cast(), options_size);
         }
         if let Err(error) = measurement::record_command_line(&options) {
-            print_line(&describe_warning(&error));
+            let warning = describe_warning(&error);
+            print_line(&warning);
+            warnings.push(warning);
         }
     }
     boot::start_image(image).with_context(|| format!("{program} failed"))
